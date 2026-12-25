@@ -14,9 +14,9 @@ The streamer asks a question, a small monster eats everyone's answers, and then 
 
 [Open the page](https://larocke.github.io/hive-chat/) and click **Watch a demo**. It works even where the AI can't run.
 
-To use a real chat, you need Google Chrome on a computer that can run its built-in AI: 22 GB of free space, and either 16 GB of memory or more than 4 GB of video memory. Click **Set up Chrome's AI** once, enter a channel that's live, and hold **Hold to listen**. No Twitch login is needed.
+To use a real chat, you need Google Chrome on a computer that can run its built-in AI: 22 GB of free space, and either 16 GB of memory or more than 4 GB of video memory. Click **Set up Chrome's AI** once, enter a channel that's live, and hold **Hold to listen** while chat answers, for up to 60 seconds. Or click **Listen for 20 seconds**, which stops by itself or when you click **Stop**. The **Listen length** slider changes that time, from 5 to 60 seconds. No Twitch login is needed.
 
-The streamer and mods can also type `!hive` in chat to start a 15-second listen.
+The streamer and mods can also type `!hive` in chat to start a listen of the same length.
 
 ## How it works
 
@@ -28,7 +28,7 @@ Twitch chat → filter → one vote per person → Chrome's AI → check the rep
 - **Everyone gets one vote.** Only each person's latest message counts, so one spammer can't steer it.
 - **Emotes become a mood.** The AI gets "Mood: laughing" instead of a wall of KEKWs, which it used to read out loud.
 - **Losing ideas are left out.** Anything with less than half the support of the top idea never reaches the AI. Close votes keep both sides.
-- **Listening allows for stream delay.** Viewers see the stream late, so it keeps listening for 5 seconds after the button is released.
+- **Listening can allow for stream delay.** Viewers see the stream late, so answers can arrive after you let go of the button. **Extra time after letting go** keeps listening for up to 15 more seconds. It starts switched off.
 - **It shrugs when it has nothing to say.** If chat is silent, the AI fails or the reply is blocked, the monster says "…HUH?" instead of getting stuck.
 
 ### Stopping trolls
@@ -46,7 +46,7 @@ Open **Show the creature in OBS** on the page and follow the steps. The monster 
 
 ## Privacy
 
-Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. The AI runs on your computer, so chat isn't sent to an AI company. The OBS password isn't saved. The page connects to Twitch for chat, to Google for a font, and to OBS if you ask it to.
+Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. The AI runs on your computer, so chat isn't sent to an AI company. The OBS password isn't saved; the two listening sliders are, in your browser. The page connects to Twitch for chat, to Google for a font, and to OBS if you ask it to.
 
 ## Run it locally
 

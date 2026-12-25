@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&display=swap">
 <style>
   body { margin: 0; background: #f3f1f7; color: #1a1625; font: 16px/1.5 system-ui }
-  #show { position: relative; max-width: calc((100vh - 5rem) * 16 / 9); aspect-ratio: 16/9; background: #0f0; container-type: inline-size }
+  #show { position: relative; max-width: calc((100vh - 15rem) * 16 / 9); aspect-ratio: 16/9; background: #0f0; container-type: inline-size }
   #show.scene { background: url(scene.svg) center / cover }
   #stage { display: block; width: 100%; height: 100% }
   #ask { position: absolute; left: 3%; top: 5%; margin: 0; padding: .3em .7em; background: #17121f; color: #fffaf0; font: 700 max(14px, 3cqw)/1.3 system-ui }
@@ -23,8 +23,12 @@
   #stageUrl { width: min(100%, 26rem); box-sizing: border-box }
   #privacy { flex-basis: 100%; margin: 0; font-size: .85rem; color: #55506a }
   #about { flex-basis: 100%; margin: 0 }
-  #listen { font-weight: 700; padding: .75rem 1.5rem; touch-action: none; user-select: none }
-  #listen:active { background: #1a1625; color: #fff }
+  #listen, #toggle { font-weight: 700; padding: .75rem 1.5rem; touch-action: none; user-select: none }
+  #toggle { min-width: 12.5rem }
+  #listen:active:enabled, #toggle.on { background: #1a1625; color: #fff }
+  #sliders { flex-basis: 100%; display: grid; grid-template-columns: max-content minmax(8rem, 18rem) max-content; gap: .5rem 1rem; align-items: center }
+  #sliders input { accent-color: #1a1625; width: 100%; margin: 0; padding: 0 }
+  @media (max-width: 34rem) { #sliders { grid-template-columns: 1fr max-content } #sliders label { grid-column: 1 / -1 } }
   #debug { border-top: 1px solid #ccc8d8 }
   #debug pre { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, monospace }
 </style>
@@ -36,6 +40,15 @@
 <p id="about"><b>Hive Chat</b> turns everything a Twitch chat is saying into one thought.</p>
 <button id="demo">Watch a demo</button>
 <button id="listen" disabled>Hold to listen</button>
+<button id="toggle" disabled>Listen for 20 seconds</button>
+<div id="sliders">
+  <label for="length">Listen length</label>
+  <input id="length" type="range" min="5" max="60" step="5" value="20">
+  <output id="lengthText" for="length">20 seconds</output>
+  <label for="extra">Extra time after letting go</label>
+  <input id="extra" type="range" min="0" max="15" value="0">
+  <output id="extraText" for="extra">Off</output>
+</div>
 <form id="join">
   <label for="channel">Twitch channel</label>
   <input id="channel" autocomplete="off" autocapitalize="off" spellcheck="false" required>

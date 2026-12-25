@@ -17,7 +17,9 @@ const SHRUG = '…HUH?', PATIENCE = 10000
 let hive, live = false, thinking, disconnect, demo = null, demosPlayed = 0
 
 const listener = createListener({
-  onStart: seconds => { thinking?.abort(); creature.listen(seconds) },
+  length: () => +$('length').value,
+  extra: () => +$('extra').value,
+  onStart: seconds => { thinking?.abort(); creature.listen(seconds); refresh() },
   onCountdown: creature.countdown,
   onMessage: ({ user, text }) => creature.hear(user, text),
   onEnd: speakFor,
@@ -26,6 +28,7 @@ const listener = createListener({
 async function speakFor(messages) {
   const mine = thinking = new AbortController(), script = hive ? null : demo
   creature.think()
+  refresh()
   let line = null, problem = ''
   try {
     if (script) {
@@ -51,7 +54,13 @@ function receive(message) {
 }
 
 function refresh() {
-  $('listen').disabled = demo || !debugging && !(live && hive)
+  const listening = !demo && listener.mode, length = $('length').value, extra = $('extra').value
+  $('toggle').disabled = demo || !debugging && !(live && hive)
+  $('listen').disabled = $('toggle').disabled || listening === 'timed'
+  $('toggle').textContent = listening ? 'Stop' : `Listen for ${length} seconds`
+  $('toggle').classList.toggle('on', !!listening)
+  $('lengthText').textContent = `${length} seconds`
+  $('extraText').textContent = extra === '0' ? 'Off' : `${extra} second${extra === '1' ? '' : 's'}`
   $('demo').disabled = demo
   $('show').classList.toggle('scene', !live || demo) // plain green once live, for anyone capturing this window instead
 }
@@ -102,7 +111,7 @@ async function checkAI() {
     ? "This browser can't run the AI. Use Google Chrome on a computer with 22 GB free, and 16 GB of memory or a good graphics card."
     : 'Chrome needs to download its AI once. It can take a while.'
 }
-const panel = debugging ? (await import('./debug.js')).debug(creature, listener, receive) : null
+const panel = debugging ? (await import('./debug.js')).debug(creature, () => { listener.cancel(); refresh() }, receive) : null
 
 function join(input) {
   const channel = channelName(input)
@@ -139,6 +148,13 @@ button.onkeydown = e => { if (isKey(e)) { e.preventDefault(); if (!e.repeat) lis
 button.onkeyup = e => { if (isKey(e)) listener.release() }
 button.onpointerup = button.onpointercancel = button.onblur = listener.release
 button.oncontextmenu = e => e.preventDefault() // a long press on a touchscreen
+$('toggle').onclick = listener.toggle
+
+// The browser can refuse storage; the sliders then just start at their defaults.
+for (const id of ['length', 'extra']) {
+  try { $(id).value = localStorage.getItem(id) ?? $(id).value } catch {}
+  $(id).oninput = () => { try { localStorage.setItem(id, $(id).value) } catch {} refresh() }
+}
 
 $('stageUrl').value = new URL('stage.html', location.href.split(/[?#]/)[0]).href
 $('stageUrl').onfocus = e => e.target.select()

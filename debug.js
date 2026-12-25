@@ -2,7 +2,7 @@
 import { tally } from './hive.js'
 import { SAMPLES } from './samples.js'
 
-export function debug(creature, listener, receive) {
+export function debug(creature, stopListening, receive) {
   const panel = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'debug' }))
   const wait = s => new Promise(r => setTimeout(r, s * 1000))
   const button = (text, onclick) => panel.append(Object.assign(document.createElement('button'), { textContent: text, onclick }))
@@ -10,7 +10,7 @@ export function debug(creature, listener, receive) {
   const cave = SAMPLES.find(s => s.name === 'What do I do here?').messages
   const say = (user, text, mod = false) => receive({ user, text, mod })
   let next = 0, run = 0
-  const reset = () => { run++; listener.cancel() }
+  const reset = () => { run++; stopListening() }
 
   button('Send a message', () => { const m = cave[next % cave.length]; say(`v${next++}`, m.text) })
   button('Flood: 100 at once', () => { for (let i = 0; i < 100; i++) say(`f${next++}`, 'KEKW') })
