@@ -19,14 +19,14 @@ let hive, live = false, thinking, disconnect, demo = null, demosPlayed = 0
 const listener = createListener({
   length: () => +$('length').value,
   extra: () => +$('extra').value,
-  onStart: seconds => { thinking?.abort(); creature.listen(seconds); refresh() },
+  onStart: seconds => { thinking?.abort(); panel?.started(); creature.listen(seconds); refresh() },
   onCountdown: creature.countdown,
   onMessage: ({ user, text }) => creature.hear(user, text),
   onEnd: speakFor,
 })
 
 async function speakFor(messages) {
-  const mine = thinking = new AbortController(), script = hive ? null : demo
+  const mine = thinking = new AbortController(), script = hive ? null : demo, start = performance.now()
   creature.think()
   refresh()
   let line = null, problem = ''
@@ -43,13 +43,13 @@ async function speakFor(messages) {
   if (mine.signal.aborted) return // a newer listen took over
   creature.speak(line ?? SHRUG)
   $('said').textContent = `Chat says${script ? ' (prewritten, because the AI is not set up here)' : ''}: ${line ?? SHRUG}`
-  panel?.heard(messages, problem || (line ? '' : 'nothing safe or clear to say'))
+  if (!script) panel?.heard({ messages, line: line ?? SHRUG, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
 }
 
 // Every message comes through here, real or from the debug panel.
 function receive(message) {
   const safe = isSafe(message.text)
-  panel?.log(message, safe)
+  panel?.log(message, safe, listener.mode)
   if (safe && (hive || demo || debugging)) listener.hear(message)
 }
 

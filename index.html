@@ -31,6 +31,17 @@
   @media (max-width: 34rem) { #sliders { grid-template-columns: 1fr max-content } #sliders label { grid-column: 1 / -1 } }
   #debug { border-top: 1px solid #ccc8d8 }
   #debug pre { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, monospace }
+  #reviews { flex-basis: 100%; max-width: 52rem }
+  #reviews .bar { position: sticky; top: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .75rem 0; background: #f3f1f7; border-bottom: 1px solid #ccc8d8 }
+  #reviews article { display: grid; gap: .75rem; padding: 1.25rem 0; border-bottom: 1px solid #ccc8d8 }
+  #reviews .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem }
+  #reviews .top, #reviews label { font-size: .85rem; color: #55506a }
+  #reviews .line { margin: 0; font-size: 1.5rem; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere }
+  #reviews label { display: grid; gap: .25rem }
+  #reviews input, #reviews textarea { width: 100%; box-sizing: border-box; font: 16px/1.5 system-ui; padding: .35rem .8rem; color: #1a1625; resize: vertical }
+  #reviews details pre { max-height: 16rem; overflow: auto }
+  #reviews .verdict { display: flex; gap: .5rem }
+  #reviews [aria-pressed=true] { background: #1a1625; color: #fff }
 </style>
 <div id="show" class="scene">
 <canvas id="stage" role="img" aria-label="The hive creature"></canvas>

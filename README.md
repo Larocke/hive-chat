@@ -46,7 +46,7 @@ Open **Show the creature in OBS** on the page and follow the steps. The monster 
 
 ## Privacy
 
-Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. The AI runs on your computer, so chat isn't sent to an AI company. The OBS password isn't saved; the two listening sliders are, in your browser. The page connects to Twitch for chat, to Google for a font, and to OBS if you ask it to.
+Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. The one exception is the `#debug` page, which keeps each listen until you close it and can save them to a file on your computer, with viewers' names replaced by numbers and blocked messages left out. Names typed inside messages stay. The AI runs on your computer, so chat isn't sent to an AI company. The OBS password isn't saved; the two listening sliders are, in your browser. The page connects to Twitch for chat, to Google for a font, and to OBS if you ask it to.
 
 ## Run it locally
 
@@ -55,6 +55,8 @@ npm start
 ```
 
 Then open http://localhost:8321. Add `#debug` to the address for hand controls and sample chats, including the hijack attempts.
+
+The debug page also lists every listen for review: what the monster said, what the AI was given and every message. Mark each one good or wrong, add notes, and save them all to a file.
 
 ```bash
 npm test
@@ -78,6 +80,7 @@ It invents dozens of messy chats whose right answer is known, from a dozen messa
 | `hive.js` | Counts votes, asks the AI, catches hijacks |
 | `creature.js` | Draws the monster |
 | `obs.js`, `stage.html` | Shows it in OBS |
+| `debug.js`, `reviews.js` | The debug page: hand controls and the review list |
 | `lab/` | The invented chats and their test run, and the AI test page |
 
 [MIT license](LICENSE). Hive Chat is not affiliated with Twitch.

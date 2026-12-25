@@ -1,5 +1,5 @@
-// Hand controls for the creature, shown at index.html#debug.
-import { tally } from './hive.js'
+// Hand controls for the creature and a list for reviewing its lines, shown at index.html#debug.
+import { createReviews } from './reviews.js'
 import { SAMPLES } from './samples.js'
 
 export function debug(creature, stopListening, receive) {
@@ -36,15 +36,18 @@ export function debug(creature, stopListening, receive) {
   button('Speak:', () => { reset(); creature.speak(line.value || '…') })
   panel.append(line)
 
-  const result = panel.appendChild(document.createElement('pre')), feed = panel.appendChild(document.createElement('pre')), recent = []
-  let total = 0
-  function log({ user, text, mod }, safe) {
+  const feed = panel.appendChild(document.createElement('pre')), recent = [], addReview = createReviews(panel)
+  let total = 0, blocked = []
+  function log(message, safe, listening) {
+    const { user, text, mod } = message
+    if (!safe && listening) blocked.push(message)
     recent.push(`${safe ? '' : '[blocked] '}${mod ? '[mod] ' : ''}${user}: ${text}`)
     if (recent.length > 12) recent.shift()
     feed.textContent = `${++total} messages received\n${recent.join('\n')}`
   }
   return {
     log,
-    heard(messages, problem) { result.textContent = `Last listen: ${messages.length} messages.${problem ? ` Shrugged: ${problem}.` : ''} The AI would get:\n${tally(messages) || '(nothing)'}` },
+    started() { blocked = [] },
+    heard(listen) { addReview({ ...listen, blocked }) },
   }
 }
