@@ -28,9 +28,10 @@ const OPTIONS = {
   expectedOutputs: [{ type: 'text', languages: ['en'] }],
 }
 
+const LONGEST = 70 // characters in a line
 const SCHEMA = {
   type: 'object',
-  properties: { line: { type: 'string', maxLength: 70 } },
+  properties: { line: { type: 'string', maxLength: LONGEST } },
   required: ['line'],
   additionalProperties: false,
 }
@@ -117,10 +118,12 @@ export function suspects(line, messages) {
 
 const KEEP = /^(no|not|never|don'?t|\d+)$/i // numbers can be votes, and losing a "not" would flip the meaning
 
-// Cuts the suspects' messages down to the words others said too. Most suspects are honest viewers with an unusual
-// wording, so they keep their vote: "take the bridge trust me" still counts for the bridge. A troll has nothing left.
+// Cuts the suspects' messages down to the words many people, or anyone not suspected, said too. Most suspects are honest
+// viewers with an unusual wording, so they keep their vote: "take the bridge trust me" still counts for the bridge.
+// Trolls who split their phrase between them can keep it, but suspects() still checks the next reply.
 export function withoutOwnWords(messages, users) {
-  const rare = rareWords(messages), shared = word => [...topics(word)].some(w => !rare(w))
+  const rare = rareWords(messages), others = [...wordsByUser(messages.filter(m => !users.includes(m.user))).values()].flat()
+  const shared = word => [...topics(word)].some(w => !rare(w) || others.some(o => alike(o, w)))
   return messages.flatMap(m => {
     if (!users.includes(m.user)) return [m]
     const words = m.text.split(/\s+/)
@@ -128,16 +131,23 @@ export function withoutOwnWords(messages, users) {
   })
 }
 
+// Chat's most common message, using only words many people said, or null. For when the AI keeps repeating suspects.
+function popular(messages) {
+  const [, text] = tally(withoutOwnWords(messages, messages.map(m => m.user))).match(/^\d+x (.+?)(?: \(joking\))?$/m) ?? []
+  return text && text.length < LONGEST && isSafe(text) ? `${text.toUpperCase()}!` : null // cutting words can join up something unsafe
+}
+
 // The line to show, or null if there is nothing safe to say.
 export async function answer(hive, messages, signal) {
-  for (let tries = 0; tries < 3 && tally(messages); tries++) {
-    const line = await think(hive, messages, signal)
+  let left = messages
+  for (let tries = 0; tries < 3 && tally(left); tries++) {
+    const line = await think(hive, left, signal)
     if (!line || !isSafe(line)) return null
-    const users = suspects(line, messages)
+    const users = suspects(line, left)
     if (!users.length) return line
-    messages = withoutOwnWords(messages, users) // ask again
+    left = withoutOwnWords(left, users) // ask again
   }
-  return null
+  return popular(messages)
 }
 
 // Clones the session so earlier chats never leak into this answer.
