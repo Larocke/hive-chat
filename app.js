@@ -4,6 +4,7 @@ import { isSafe } from './filter.js'
 import { aiStatus, answer, wakeHive } from './hive.js'
 import { createListener } from './listener.js'
 import { connectOBS, EVENT } from './obs.js'
+import { startTabs } from './tabs.js'
 import { channelName, connect } from './twitch.js'
 
 const $ = id => document.getElementById(id)
@@ -14,7 +15,7 @@ let obs
 // Every move happens here and, when connected, in OBS too.
 const creature = Object.fromEntries(MOVES.map(move => [move, (...args) => { local[move](...args); sameBrowser.postMessage([move, ...args]); obs?.send(move, ...args) }]))
 const SHRUG = '…HUH?', PATIENCE = 10000
-let hive, live = false, thinking, disconnect, demo = null, demosPlayed = 0
+let hive, aiState = 'checking', live = false, thinking, disconnect, demo = null, demosPlayed = 0
 
 const listener = createListener({
   length: () => +$('length').value,
@@ -42,7 +43,7 @@ async function speakFor(messages) {
   }
   if (mine.signal.aborted) return // a newer listen took over
   creature.speak(line ?? SHRUG)
-  $('said').textContent = `Chat says${script ? ' (prewritten, because the AI is not set up here)' : ''}: ${line ?? SHRUG}`
+  $('said').replaceChildren(`Chat says${script ? ' (prewritten, because the AI is not set up here)' : ''}: `, Object.assign(document.createElement('b'), { textContent: line ?? SHRUG }))
   if (!script) panel?.heard({ messages, line: line ?? SHRUG, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
 }
 
@@ -62,7 +63,19 @@ function refresh() {
   $('lengthText').textContent = `${length} seconds`
   $('extraText').textContent = extra === '0' ? 'Off' : `${extra} second${extra === '1' ? '' : 's'}`
   $('demo').disabled = demo
+  $('hint').textContent = hint()
   $('show').classList.toggle('scene', !live || demo) // plain green once live, for anyone capturing this window instead
+}
+
+// What to do next, so a greyed-out button is never a mystery.
+function hint() {
+  if (demo) return 'Playing a demo with a made-up chat.'
+  if (live && hive) return 'Ask chat something, then hold the button while they answer.'
+  if (debugging && !live) return 'No chat connected. You can still listen, and send messages from the Test chats tab.'
+  if (aiState === 'unavailable') return "This browser can't run the AI, so it can't answer a real chat. The demo still works."
+  if (aiState === 'checking') return ''
+  const missing = [!hive && "set up Chrome's AI", !live && 'connect a channel'].filter(Boolean).join(' and ')
+  return `To listen, ${missing} in the Your chat tab. The demo works without that.`
 }
 
 const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000))
@@ -91,27 +104,35 @@ function endDemo() {
 }
 
 async function wake() {
-  $('setup').disabled = true
+  $('setupButton').disabled = true
   try {
     hive = await wakeHive(p => { $('ai').textContent = `Downloading Chrome's AI: ${Math.round(p * 100)}%` })
     $('setup').hidden = true
-    $('ai').textContent = "Chrome's AI is ready."
+    $('ai').textContent = 'Ready.'
   } catch (e) {
-    $('setup').hidden = $('setup').disabled = false
+    aiState = 'failed'
+    $('setup').hidden = $('setupButton').disabled = false
     $('ai').textContent = `Chrome's AI couldn't start: ${e.message}`
   }
   refresh()
 }
 async function checkAI() {
+  aiState = 'checking'
   refresh()
   const status = await aiStatus()
   if (status === 'available') return wake()
+  aiState = status
+  refresh()
   $('setup').hidden = status === 'unavailable'
   $('ai').textContent = status === 'unavailable'
     ? "This browser can't run the AI. Use Google Chrome on a computer with 22 GB free, and 16 GB of memory or a good graphics card."
     : 'Chrome needs to download its AI once. It can take a while.'
 }
-const panel = debugging ? (await import('./debug.js')).debug(creature, () => { listener.cancel(); refresh() }, receive) : null
+const panel = debugging ? (await import('./debug.js')).debug(creature, () => { listener.cancel(); refresh() }, receive, messages => {
+  thinking?.abort()
+  endDemo()
+  speakFor(messages)
+}) : null
 
 function join(input) {
   const channel = channelName(input)
@@ -158,6 +179,12 @@ for (const id of ['length', 'extra']) {
 
 $('stageUrl').value = new URL('stage.html', location.href.split(/[?#]/)[0]).href
 $('stageUrl').onfocus = e => e.target.select()
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('stageUrl').value) } catch { return $('stageUrl').focus() } // selected, ready to copy by hand
+  $('copy').textContent = 'Copied'
+  await wait(2)
+  $('copy').textContent = 'Copy'
+}
 $('obs').onsubmit = e => {
   e.preventDefault()
   const says = {
@@ -172,7 +199,8 @@ $('obs').onsubmit = e => {
   obs = connectOBS($('obsPassword').value, status => { $('obsStatus').textContent = says[status] })
 }
 $('demo').onclick = playDemo
-$('setup').onclick = wake
+startTabs()
+$('setupButton').onclick = wake
 await checkAI()
 const saved = new URLSearchParams(location.search).get('channel')
 if (saved) join(saved)

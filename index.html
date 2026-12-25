@@ -7,85 +7,160 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='17' r='14' fill='%23ff7b61' stroke='%2317121f' stroke-width='3'/><circle cx='16' cy='15' r='7' fill='white' stroke='%2317121f' stroke-width='2'/><circle cx='16' cy='15' r='3' fill='%2317121f'/></svg>">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&display=swap">
 <style>
-  body { margin: 0; background: #f3f1f7; color: #1a1625; font: 16px/1.5 system-ui }
-  #show { position: relative; max-width: calc((100vh - 15rem) * 16 / 9); aspect-ratio: 16/9; background: #0f0; container-type: inline-size }
+  :root { --ink: #17121f; --soft: #5b5468; --line: #d9d4e2; --ground: #f3f1f7; --coral: #ff7b61; --tint: #ffe9e3 }
+  * { box-sizing: border-box; min-width: 0 }
+  [hidden] { display: none !important }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui }
+  main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(24rem, 1fr); gap: 1.5rem; max-width: 100rem; margin: auto; padding: 1.25rem; align-items: start }
+  header, footer { grid-column: 1 / -1 }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem }
+  h1 { margin: 0; font: 1.75rem/1.2 Chango, system-ui }
+  h2 { margin: 0; font-size: 1.125rem; line-height: 1.3 }
+  p { margin: 0 }
+  header p, .soft, footer { color: var(--soft) }
+  .soft { font-size: .9375rem }
+  footer { font-size: .875rem }
+  a { color: #2450b5 }
+
+  button, input, select, textarea { font: inherit; color: inherit }
+  button, ::file-selector-button { min-height: 2.75rem; padding: .4rem 1rem; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: inherit; font: inherit; font-weight: 600; cursor: pointer }
+  ::file-selector-button { margin-right: .75rem }
+  button:hover:enabled, ::file-selector-button:hover { background: var(--tint) }
+  button.main { background: var(--coral) }
+  button.main:hover:enabled { background: #ff927c }
+  button:disabled { border-color: var(--line); background: var(--ground); color: #77708a; cursor: not-allowed }
+  :focus-visible { outline: 3px solid #3566d6; outline-offset: 2px }
+  input:not([type=range], [type=file]), select, textarea { width: 100%; min-height: 2.75rem; padding: .4rem .75rem; border: 2px solid #8b849a; border-radius: 10px; background: #fff; font-weight: 400 }
+  textarea { resize: vertical }
+  input[type=range] { width: 100%; margin: 0; accent-color: var(--ink) }
+  input[type=file] { max-width: 100% }
+
+  #left { position: sticky; top: 1.25rem; display: grid; gap: 1rem }
+  #show { position: relative; aspect-ratio: 16/9; background: #0f0; border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; container-type: inline-size }
   #show.scene { background: url(scene.svg) center / cover }
   #stage { display: block; width: 100%; height: 100% }
-  #ask { position: absolute; left: 3%; top: 5%; margin: 0; padding: .3em .7em; background: #17121f; color: #fffaf0; font: 700 max(14px, 3cqw)/1.3 system-ui }
+  #ask { position: absolute; left: 3%; top: 5%; margin: 0; padding: .3em .7em; background: var(--ink); color: #fffaf0; font: 700 max(14px, 3cqw)/1.3 system-ui }
   #ask:empty { display: none }
-  #controls { padding: 1rem }
-  #debug { padding: 1rem }
-  #controls, form, #debug { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center }
-  button, input, select { font: inherit; padding: .35rem .8rem }
-  #debug select { max-width: 100% }
-  details { flex-basis: 100% }
-  li { margin: .5rem 0 }
-  #stageUrl { width: min(100%, 26rem); box-sizing: border-box }
-  #privacy { flex-basis: 100%; margin: 0; font-size: .85rem; color: #55506a }
-  #about { flex-basis: 100%; margin: 0 }
-  #listen, #toggle { font-weight: 700; padding: .75rem 1.5rem; touch-action: none; user-select: none }
-  #toggle { min-width: 12.5rem }
-  #listen:active:enabled, #toggle.on { background: #1a1625; color: #fff }
-  #sliders { flex-basis: 100%; display: grid; grid-template-columns: max-content minmax(8rem, 18rem) max-content; gap: .5rem 1rem; align-items: center }
-  #sliders input { accent-color: #1a1625; width: 100%; margin: 0; padding: 0 }
-  @media (max-width: 34rem) { #sliders { grid-template-columns: 1fr max-content } #sliders label { grid-column: 1 / -1 } }
-  #debug { border-top: 1px solid #ccc8d8 }
-  #debug pre { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, monospace }
-  #reviews { flex-basis: 100%; max-width: 52rem }
-  #reviews .bar { position: sticky; top: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .75rem 0; background: #f3f1f7; border-bottom: 1px solid #ccc8d8 }
-  #reviews article { display: grid; gap: .75rem; padding: 1.25rem 0; border-bottom: 1px solid #ccc8d8 }
-  #reviews .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem }
-  #reviews .top, #reviews label { font-size: .85rem; color: #55506a }
-  #reviews .line { margin: 0; font-size: 1.5rem; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere }
-  #reviews label { display: grid; gap: .25rem }
-  #reviews input, #reviews textarea { width: 100%; box-sizing: border-box; font: 16px/1.5 system-ui; padding: .35rem .8rem; color: #1a1625; resize: vertical }
-  #reviews details pre { max-height: 16rem; overflow: auto }
-  #reviews .verdict { display: flex; gap: .5rem }
-  #reviews [aria-pressed=true] { background: #1a1625; color: #fff }
+  #result:has(#said:empty) { margin-top: -1rem }
+  #said b { overflow-wrap: anywhere }
+  #listenRow { display: grid; grid-template-columns: 1fr 1fr auto; gap: .75rem }
+  #listenRow button { min-height: 3.25rem }
+  #listen { touch-action: none; user-select: none }
+  #listen:active:enabled, #toggle.on { background: var(--ink); color: #fff }
+  #sliders { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1.5rem }
+  #sliders div { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem }
+  #sliders input { grid-column: 1 / -1 }
+  @media (min-width: 60.01rem) { #show { max-width: max(18rem, calc((100vh - 23rem) * 16 / 9)) } }
+  @media (max-width: 60rem) { main { grid-template-columns: minmax(0, 1fr); padding: 1rem } #left { position: static } }
+  @media (max-width: 34rem) { #listenRow, #sliders { grid-template-columns: 1fr } }
+
+  #tabs { background: #fff; border: 3px solid var(--ink); border-radius: 14px; overflow: hidden }
+  [role=tablist] { display: flex; overflow-x: auto; border-bottom: 3px solid var(--ink); background: var(--ground) }
+  [role=tab] { flex: 1 0 auto; min-height: 3rem; padding: .4rem .6rem; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; color: var(--soft); white-space: nowrap }
+  [role=tab]:last-child { border-right: 0 }
+  [role=tab][aria-selected=true] { background: #fff; color: var(--ink); box-shadow: inset 0 4px var(--coral) }
+  [role=tab]:focus-visible { outline-offset: -4px }
+  .count { display: inline-block; min-width: 1.5em; margin-left: .4rem; padding: 0 .4em; border-radius: 1em; background: var(--ink); color: #fff; font-size: .8125rem; text-align: center }
+  .count:empty { display: none }
+  [role=tabpanel] { padding: 1.25rem; display: grid; gap: 1.25rem }
+  section { display: grid; gap: .6rem }
+  section + section { border-top: 1px solid var(--line); padding-top: 1.25rem }
+  .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center }
+  .grow { flex: 1 1 12rem }
+  .field { display: grid; gap: .25rem; font-weight: 600 }
+  ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 1rem }
+  ol .row { margin: .4rem 0 }
+  pre { margin: 0; padding: .75rem; border-radius: 8px; background: var(--ground); white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; max-height: 16rem; overflow: auto }
+
+  #moments { max-height: 17.5rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line) }
+  #moments button { width: 100%; display: grid; grid-template-columns: 4.5rem 1fr 6rem; gap: 0 .75rem; align-items: center; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: .5rem; text-align: left; font-weight: 400; font-variant-numeric: tabular-nums }
+  #moments button:focus-visible { outline-offset: -4px }
+  #moments [aria-pressed=true] { background: var(--tint); box-shadow: inset 4px 0 var(--coral) }
+  #moments b { overflow-wrap: anywhere }
+  #moments small { grid-column: 2; color: var(--soft); font-size: .875rem }
+  .share { grid-area: 1 / 3 / span 2; display: grid; gap: .2rem; text-align: right }
+  .share i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--coral) var(--share), var(--line) var(--share)) }
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem }
+
+  #reviews { display: grid; gap: .75rem }
+  .review { border: 2px solid var(--line); border-radius: 12px }
+  .review[open] { border-color: var(--ink) }
+  .review > summary { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: .75rem 1rem; border-radius: 10px; cursor: pointer; list-style: none }
+  .review > summary::-webkit-details-marker { display: none }
+  .review > summary b { font-size: 1.125rem; overflow-wrap: anywhere }
+  .review > summary small { grid-column: 1; color: var(--soft); font-size: .875rem }
+  .review > div { padding: 0 1rem 1rem; display: grid; gap: 1rem }
+  .verdict { grid-area: 1 / 2 / span 2; align-self: center; padding: .1rem .7rem; border-radius: 1em; background: var(--ground); color: var(--soft); font-size: .875rem; font-weight: 600 }
+  .verdict.Good { background: #d9f2e2; color: #125230 }
+  .verdict.Wrong { background: #ffdcd5; color: #8a1f0a }
+  .judge { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem }
+  .judge [aria-pressed=true] { background: var(--ink); color: #fff }
 </style>
-<div id="show" class="scene">
-<canvas id="stage" role="img" aria-label="The hive creature"></canvas>
-<p id="ask" role="status"></p>
+<main>
+<header><h1>Hive Chat</h1><p>Turns everything a Twitch chat is saying into one thought.</p></header>
+<div id="left">
+  <div id="show" class="scene">
+    <canvas id="stage" role="img" aria-label="The hive creature"></canvas>
+    <p id="ask" role="status"></p>
+  </div>
+  <div id="result" class="row"><p id="said" class="grow" role="status"></p></div>
+  <div id="listenRow">
+    <button id="listen" class="main" disabled>Hold to listen</button>
+    <button id="toggle" disabled>Listen for 20 seconds</button>
+    <button id="demo">Watch a demo</button>
+  </div>
+  <p id="hint" class="soft"></p>
+  <div id="sliders">
+    <div>
+      <label for="length">Listen length</label>
+      <output id="lengthText" for="length">20 seconds</output>
+      <input id="length" type="range" min="5" max="60" step="5" value="20">
+    </div>
+    <div>
+      <label for="extra">Extra time after letting go</label>
+      <output id="extraText" for="extra">Off</output>
+      <input id="extra" type="range" min="0" max="15" value="0">
+    </div>
+  </div>
 </div>
-<div id="controls">
-<p id="about"><b>Hive Chat</b> turns everything a Twitch chat is saying into one thought.</p>
-<button id="demo">Watch a demo</button>
-<button id="listen" disabled>Hold to listen</button>
-<button id="toggle" disabled>Listen for 20 seconds</button>
-<div id="sliders">
-  <label for="length">Listen length</label>
-  <input id="length" type="range" min="5" max="60" step="5" value="20">
-  <output id="lengthText" for="length">20 seconds</output>
-  <label for="extra">Extra time after letting go</label>
-  <input id="extra" type="range" min="0" max="15" value="0">
-  <output id="extraText" for="extra">Off</output>
+<div id="tabs">
+  <div role="tablist" aria-label="Tools">
+    <button role="tab" id="chatTab" aria-controls="chatPanel" aria-selected="true">Your chat</button>
+    <button role="tab" id="obsTab" aria-controls="obsPanel" aria-selected="false" tabindex="-1">OBS</button>
+  </div>
+  <div role="tabpanel" id="chatPanel" aria-labelledby="chatTab">
+    <section>
+      <h2>Chrome's AI</h2>
+      <p id="ai" role="status">Checking Chrome's AI…</p>
+      <div class="row" id="setup" hidden><button id="setupButton" class="main">Set up Chrome's AI</button></div>
+      <p class="soft">It runs on your computer, so chat isn't sent to an AI company.</p>
+    </section>
+    <section>
+      <h2><label for="channel">Twitch channel</label></h2>
+      <form id="join" class="row">
+        <input id="channel" class="grow" placeholder="Channel name or link" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <button class="main">Connect</button>
+      </form>
+      <p id="status" role="status">Not connected.</p>
+      <p class="soft">You don't need to log in. The streamer and mods can also type <b>!hive</b> in chat to start a listen.</p>
+    </section>
+  </div>
+  <div role="tabpanel" id="obsPanel" aria-labelledby="obsTab" hidden>
+    <section>
+      <h2>Show the monster on your stream</h2>
+      <ol>
+        <li>In OBS, add a <b>Browser</b> source. Set its size to 1920 by 1080 and its URL to:
+          <div class="row"><input id="stageUrl" class="grow" readonly aria-label="Address for OBS"><button id="copy">Copy</button></div></li>
+        <li>Open <b>Tools, WebSocket Server Settings</b> and tick <b>Enable WebSocket server</b>.</li>
+        <li>Click <b>Show Connect Info</b> there, then enter the password here:
+          <form id="obs" class="row"><input id="obsPassword" class="grow" type="password" autocomplete="off" aria-label="OBS password"><button class="main">Connect to OBS</button></form>
+          <p id="obsStatus" role="status"></p>
+          <p class="soft">The password isn't saved, so you'll need it each time you open this page.</p></li>
+      </ol>
+    </section>
+  </div>
 </div>
-<form id="join">
-  <label for="channel">Twitch channel</label>
-  <input id="channel" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-  <button>Connect</button>
-  <span id="status" role="status"></span>
-</form>
-<button id="setup" hidden>Set up Chrome's AI</button>
-<span id="ai" role="status">Checking Chrome's AI…</span>
-<strong id="said" role="status"></strong>
-<details>
-<summary>Show the creature in OBS</summary>
-<ol>
-<li>In OBS, add a <b>Browser</b> source. Set its size to 1920 by 1080 and its URL to <input id="stageUrl" readonly aria-label="Address for OBS"></li>
-<li>In OBS, open <b>Tools, WebSocket Server Settings</b> and tick <b>Enable WebSocket server</b>. <b>Show Connect Info</b> has the password.</li>
-<li>
-<form id="obs">
-<label for="obsPassword">OBS password</label>
-<input id="obsPassword" type="password" autocomplete="off">
-<button>Connect to OBS</button>
-<span id="obsStatus" role="status"></span>
-</form>
-It isn't saved, so you'll need it each time you open this page.
-</li>
-</ol>
-</details>
-<p id="privacy">Chat is read only while connected and never saved, and the AI runs on your computer. The page also loads a font from Google. Not affiliated with Twitch.</p>
-</div>
+<footer>Chat is read only while connected and never saved, and the AI runs on your computer. The page also loads a font from Google. Not affiliated with Twitch.</footer>
+</main>
 <script type="module" src="app.js"></script>
 </html>

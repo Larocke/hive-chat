@@ -49,12 +49,23 @@ function backedUp(texts) {
     text.trim().split(/\s+/).length <= 3 || all.some((other, j) => j !== i && [...all[i]].some(w => other.has(w))))
 }
 
+const letter = text => /^\p{L}$/u.test(text)
+const ideasIn = text => letter(text) ? [] : [...new Set([text, ...topics(text), ...text.match(/\d+/g) ?? []])]
+
+// The same words typed differently become one: "Yesss!!" and "yes".
+const plain = words => words.toLowerCase()
+  .replace(/(\p{L})\1{2,}/gu, '$1').replace(/^(\d)\1{2,}$/, '$1') // "yesss", "2222"
+  .replace(/[!?.\s]+$/, '').replace(/^(.+?)(?: \1)+$/, '$1') // "heal heal heal"
+  .trim() || words.trim()
+
+// What one message backs: its whole wording first, then its main words and numbers. Emotes don't count.
+export const ideas = text => ideasIn(plain(readEmotes(text).words)).filter(Boolean)
+
 // Drops ideas with less than half the support of the biggest one, so the AI doesn't shout losing answers too.
 // An idea's support is how many people said it, or used its best-known word. Single letters (F, W) are reactions
 // or keys to press, so they neither push others out nor get dropped. counts: Map of text -> people.
 function leading(counts) {
-  const letter = text => /^\p{L}$/u.test(text)
-  const words = new Map([...counts.keys()].map(text => [text, letter(text) ? [] : [...new Set([text, ...topics(text), ...text.match(/\d+/g) ?? []])]]))
+  const words = new Map([...counts.keys()].map(text => [text, ideasIn(text)]))
   const people = new Map()
   for (const [text, n] of counts) for (const word of words.get(text)) people.set(word, (people.get(word) ?? 0) + n)
   const support = text => Math.max(0, ...words.get(text).map(word => people.get(word)))
@@ -72,10 +83,7 @@ export function tally(messages) {
   for (const text of backedUp([...latest.values()])) {
     const { words, feelings } = readEmotes(text)
     feelings.forEach(f => add(moods, f))
-    const key = words.toLowerCase()
-      .replace(/(\p{L})\1{2,}/gu, '$1').replace(/^(\d)\1{2,}$/, '$1') // "yesss", "2222"
-      .replace(/[!?.\s]+$/, '').replace(/^(.+?)(?: \1)+$/, '$1') // "heal heal heal"
-      .trim() || words.trim()
+    const key = plain(words)
     if (key) add(counts, feelings.includes('joking') ? `${key} (joking)` : key)
   }
   const top = map => [...map].sort((a, b) => b[1] - a[1])

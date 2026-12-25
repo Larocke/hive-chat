@@ -14,7 +14,7 @@ The streamer asks a question, a small monster eats everyone's answers, and then 
 
 [Open the page](https://larocke.github.io/hive-chat/) and click **Watch a demo**. It works even where the AI can't run.
 
-To use a real chat, you need Google Chrome on a computer that can run its built-in AI: 22 GB of free space, and either 16 GB of memory or more than 4 GB of video memory. Click **Set up Chrome's AI** once, enter a channel that's live, and hold **Hold to listen** while chat answers, for up to 60 seconds. Or click **Listen for 20 seconds**, which stops by itself or when you click **Stop**. The **Listen length** slider changes that time, from 5 to 60 seconds. No Twitch login is needed.
+To use a real chat, you need Google Chrome on a computer that can run its built-in AI: 22 GB of free space, and either 16 GB of memory or more than 4 GB of video memory. In the **Your chat** tab, click **Set up Chrome's AI** once and connect a channel that's live. Then hold **Hold to listen** while chat answers, for up to 60 seconds. Or click **Listen for 20 seconds**, which stops by itself or when you click **Stop**. The **Listen length** slider changes that time, from 5 to 60 seconds. No Twitch login is needed.
 
 The streamer and mods can also type `!hive` in chat to start a listen of the same length.
 
@@ -42,11 +42,11 @@ Messages and replies with slurs, links, email addresses or phone numbers are blo
 
 ## Use it on stream
 
-Open **Show the creature in OBS** on the page and follow the steps. The monster runs in an OBS browser source with a transparent background, and the page sends it moves through OBS's WebSocket server.
+Open the **OBS** tab on the page and follow the steps. The monster runs in an OBS browser source with a transparent background, and the page sends it moves through OBS's WebSocket server.
 
 ## Privacy
 
-Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. The one exception is the `#debug` page, which keeps each listen until you close it and can save them to a file on your computer, with viewers' names replaced by numbers and blocked messages left out. Names typed inside messages stay. The AI runs on your computer, so chat isn't sent to an AI company. The OBS password isn't saved; the two listening sliders are, in your browser. The page connects to Twitch for chat, to Google for a font, and to OBS if you ask it to.
+Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. The one exception is the `#debug` page, which keeps each listen until you close it and can save them to a file on your computer, with viewers' names replaced by numbers and blocked messages left out. Names typed inside messages stay. Old chat files you open there are read on your computer and never uploaded. The AI runs on your computer, so chat isn't sent to an AI company. The OBS password isn't saved; the two listening sliders are, in your browser. The page connects to Twitch for chat, to Google for a font, and to OBS if you ask it to.
 
 ## Run it locally
 
@@ -54,9 +54,11 @@ Messages are read only while the page is connected, kept in memory only while it
 npm start
 ```
 
-Then open http://localhost:8321. Add `#debug` to the address for hand controls and sample chats, including the hijack attempts.
+Then open http://localhost:8321. Add `#debug` to the address for three more tabs: old streams, sample chats (including the hijack attempts) with hand controls, and reviews.
 
-The debug page also lists every listen for review: what the monster said, what the AI was given and every message. Mark each one good or wrong, add notes, and save them all to a file.
+The **Reviews** tab lists every answer: what the monster said, what the AI was given and every message. Mark each one good or wrong, add notes, and save them all to a file.
+
+To test on a real crowd, save an old stream's chat with [TwitchDownloader](https://github.com/lay295/TwitchDownloader) (`chatdownload`, as a `.json` file) and open it in the **Old stream** tab. It lists the moments when the most people said the same thing. Pick one, or type any start and end time, and the monster answers it straight away.
 
 ```bash
 npm test
@@ -80,7 +82,9 @@ It invents dozens of messy chats whose right answer is known, from a dozen messa
 | `hive.js` | Counts votes, asks the AI, catches hijacks |
 | `creature.js` | Draws the monster |
 | `obs.js`, `stage.html` | Shows it in OBS |
+| `tabs.js` | The tabs beside the monster |
 | `debug.js`, `reviews.js` | The debug page: hand controls and the review list |
+| `vod.js` | Finds moments in an old stream's chat to test on |
 | `lab/` | The invented chats and their test run, and the AI test page |
 
 [MIT license](LICENSE). Hive Chat is not affiliated with Twitch.
