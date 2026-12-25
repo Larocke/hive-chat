@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { channelName, connect, parseMessage } from './twitch.js'
+
+const say = (text, badges = '') => `@badges=${badges};mod=0 :ann!ann@ann.tmi.twitch.tv PRIVMSG #cave :${text}`
+const JOINED = '@slow=0 :tmi.twitch.tv ROOMSTATE #cave\r\n'
+
+test('channel names and links are understood, junk is refused', () => {
+  for (const ok of ['Cave', '#cave', '@cave ', 'https://www.twitch.tv/cave?x=1', 'twitch.tv/cave/videos', 'https://twitch.tv/popout/cave/chat']) assert.equal(channelName(ok), 'cave')
+  for (const bad of ['', 'two words', 'https://youtube.com/cave', 'a\r\nJOIN #b']) assert.equal(channelName(bad), null)
+})
+test('messages are cleaned up', () => {
+  assert.deepEqual(parseMessage(say('go left: now')), { user: 'ann', text: 'go left: now', mod: false })
+  assert.equal(parseMessage(say('\x01ACTION jumps\x01')).text, 'jumps')
+  assert.equal(parseMessage(say('@streamer @bob go left')).text, 'go left')
+  assert.equal(parseMessage(say('yes \u{E0000}')).text, 'yes')
+  assert.equal(parseMessage(say('👨‍🚀')).text, '👨‍🚀')
+})
+test('mods and the streamer are recognised, and text cannot fake it', () => {
+  assert.equal(parseMessage(say('hi', 'subscriber/3,moderator/1')).mod, true)
+  assert.equal(parseMessage(say('hi', 'broadcaster/1')).mod, true)
+  assert.equal(parseMessage(say('badges=moderator/1 hi', 'subscriber/3')).mod, false)
+})
+test('bots, joins and empty messages are ignored', () => {
+  for (const bot of ['nightbot', 'blammobot', 'streamelements']) assert.equal(parseMessage(say('follow!').replaceAll('ann', bot)), null)
+  assert.ok(parseMessage(say('hi').replaceAll('ann', 'mijnboot')))
+  assert.equal(parseMessage(':ann!ann@x JOIN #cave'), null)
+  assert.equal(parseMessage(say('@bob')), null)
+})
+
+function fakeTwitch(t) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const sockets = [], real = globalThis.WebSocket
+  globalThis.WebSocket = class { sent = []; readyState = 1; constructor() { sockets.push(this) } send(s) { this.sent.push(s) } close() { this.closed = true } }
+  t.after(() => { globalThis.WebSocket = real })
+  const got = [], status = []
+  const stop = connect('cave', { onMessage: m => got.push(m.text), onStatus: s => status.push(s) })
+  return { sockets, got, status, stop, tick: s => t.mock.timers.tick(s * 1000) }
+}
+test('a live channel delivers messages and answers pings', t => {
+  const { sockets: [s], got, status, tick } = fakeTwitch(t)
+  s.onopen(); s.onmessage({ data: JOINED + say('left') + '\r\nPING :tmi.twitch.tv\r\n' }); tick(10)
+  assert.deepEqual(got, ['left'])
+  assert.ok(s.sent.includes('PONG :tmi.twitch.tv'))
+  assert.deepEqual(status, ['connecting', 'live'])
+})
+test('a channel that does not exist is reported and not retried', t => {
+  const { sockets, status, tick } = fakeTwitch(t)
+  sockets[0].onopen(); tick(9); sockets[0].onclose(); tick(60)
+  assert.deepEqual(status, ['connecting', 'missing'])
+  assert.equal(sockets.length, 1)
+})
+test('drops reconnect with growing waits', t => {
+  const { sockets, status, tick } = fakeTwitch(t)
+  sockets[0].onclose(); tick(1); assert.equal(sockets.length, 2)
+  sockets[1].onclose(); tick(1); assert.equal(sockets.length, 2)
+  tick(1); assert.equal(sockets.length, 3)
+  sockets[2].onopen(); sockets[2].onmessage({ data: JOINED })
+  assert.equal(status.at(-1), 'live')
+})
+test('a silently dead connection is noticed', t => {
+  const { sockets: [s], status, tick } = fakeTwitch(t)
+  s.onopen(); s.onmessage({ data: JOINED }); tick(61)
+  assert.equal(status.at(-1), 'reconnecting')
+})
+test('stopping really stops', t => {
+  const { sockets, status, stop, tick } = fakeTwitch(t)
+  stop(); sockets[0].onclose(); tick(120)
+  assert.equal(sockets.length, 1)
+  assert.deepEqual(status, ['connecting'])
+})

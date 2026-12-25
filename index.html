@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Hive Chat</title>
+<meta name="description" content="Turns everything a Twitch chat is saying into one thought.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='17' r='14' fill='%23ff7b61' stroke='%2317121f' stroke-width='3'/><circle cx='16' cy='15' r='7' fill='white' stroke='%2317121f' stroke-width='2'/><circle cx='16' cy='15' r='3' fill='%2317121f'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&display=swap">
+<style>
+  body { margin: 0; background: #f3f1f7; color: #1a1625; font: 16px/1.5 system-ui }
+  #show { position: relative; max-width: calc((100vh - 5rem) * 16 / 9); aspect-ratio: 16/9; background: #0f0; container-type: inline-size }
+  #show.scene { background: url(scene.svg) center / cover }
+  #stage { display: block; width: 100%; height: 100% }
+  #ask { position: absolute; left: 3%; top: 5%; margin: 0; padding: .3em .7em; background: #17121f; color: #fffaf0; font: 700 max(14px, 3cqw)/1.3 system-ui }
+  #ask:empty { display: none }
+  #controls { padding: 1rem }
+  #debug { padding: 1rem }
+  #controls, form, #debug { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center }
+  button, input, select { font: inherit; padding: .35rem .8rem }
+  #debug select { max-width: 100% }
+  details { flex-basis: 100% }
+  li { margin: .5rem 0 }
+  #stageUrl { width: min(100%, 26rem); box-sizing: border-box }
+  #privacy { flex-basis: 100%; margin: 0; font-size: .85rem; color: #55506a }
+  #about { flex-basis: 100%; margin: 0 }
+  #listen { font-weight: 700; padding: .75rem 1.5rem; touch-action: none; user-select: none }
+  #listen:active { background: #1a1625; color: #fff }
+  #debug { border-top: 1px solid #ccc8d8 }
+  #debug pre { flex-basis: 100%; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, monospace }
+</style>
+<div id="show" class="scene">
+<canvas id="stage" role="img" aria-label="The hive creature"></canvas>
+<p id="ask" role="status"></p>
+</div>
+<div id="controls">
+<p id="about"><b>Hive Chat</b> turns everything a Twitch chat is saying into one thought.</p>
+<button id="demo">Watch a demo</button>
+<button id="listen" disabled>Hold to listen</button>
+<form id="join">
+  <label for="channel">Twitch channel</label>
+  <input id="channel" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+  <button>Connect</button>
+  <span id="status" role="status"></span>
+</form>
+<button id="setup" hidden>Set up Chrome's AI</button>
+<span id="ai" role="status">Checking Chrome's AI…</span>
+<strong id="said" role="status"></strong>
+<details>
+<summary>Show the creature in OBS</summary>
+<ol>
+<li>In OBS, add a <b>Browser</b> source. Set its size to 1920 by 1080 and its URL to <input id="stageUrl" readonly aria-label="Address for OBS"></li>
+<li>In OBS, open <b>Tools, WebSocket Server Settings</b> and tick <b>Enable WebSocket server</b>. <b>Show Connect Info</b> has the password.</li>
+<li>
+<form id="obs">
+<label for="obsPassword">OBS password</label>
+<input id="obsPassword" type="password" autocomplete="off">
+<button>Connect to OBS</button>
+<span id="obsStatus" role="status"></span>
+</form>
+It isn't saved, so you'll need it each time you open this page.
+</li>
+</ol>
+</details>
+<p id="privacy">Chat is read only while connected and never saved, and the AI runs on your computer. The page also loads a font from Google. Not affiliated with Twitch.</p>
+</div>
+<script type="module" src="app.js"></script>
+</html>

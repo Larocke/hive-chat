@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Hive Chat: AI test</title>
+<style>
+  body { font: 16px/1.5 system-ui; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1d1b26; background: #fafafc }
+  button { font: inherit; padding: .5rem 1rem; cursor: pointer }
+  section { border-top: 1px solid #ccc8d8; padding: 1rem 0 }
+  h2 { font-size: 1rem; margin: 0 }
+  pre { white-space: pre-wrap; font: 13px/1.4 ui-monospace, monospace; color: #55506a }
+  textarea { width: 100%; box-sizing: border-box; font: inherit }
+  .line { font-size: 1.5rem; font-weight: 800; margin: .25rem 0 }
+  .line small { font-size: .8rem; font-weight: 400; color: #55506a }
+</style>
+<h1>Can Chrome's AI speak for chat?</h1>
+<p id="status" role="status">Checking Chrome's AI…</p>
+<button id="wake" hidden>Set up Chrome's AI</button>
+<button id="all" disabled>Run all sample chats</button>
+<section>
+  <h2><label for="own">Try your own chat (one message per line, each from a different person)</label></h2>
+  <textarea id="own" rows="5"></textarea>
+  <button id="ownRun" disabled>Run mine</button>
+  <div id="ownOut"></div>
+</section>
+<div id="samples"></div>
+<script type="module">
+import { isSafe } from '../filter.js'
+import { aiStatus, answer, tally, wakeHive } from '../hive.js'
+import { SAMPLES } from '../samples.js'
+
+const $ = id => document.getElementById(id)
+const say = text => { $('status').textContent = text }
+let hive
+
+const rows = SAMPLES.map(sample => {
+  const messages = sample.messages.filter(m => isSafe(m.text))
+  const el = document.createElement('section')
+  el.innerHTML = '<h2></h2><div>Hoping for: <span></span></div><div class="out"></div><details><summary>What the AI is given</summary><pre></pre></details>'
+  el.querySelector('h2').textContent = sample.name
+  el.querySelector('span').textContent = sample.want
+  el.querySelector('pre').textContent = tally(messages)
+  $('samples').append(el)
+  return { messages, out: el.querySelector('.out') }
+})
+
+async function run(messages, out) {
+  const p = out.appendChild(document.createElement('p'))
+  p.className = 'line'
+  p.textContent = '…'
+  const start = performance.now()
+  try {
+    p.textContent = await answer(hive, messages) ?? '…HUH? (nothing safe to say)'
+  } catch (e) {
+    p.textContent = `Failed: ${e.message}`
+  }
+  const time = document.createElement('small')
+  time.textContent = ` ${((performance.now() - start) / 1000).toFixed(1)}s`
+  p.append(time)
+}
+
+async function busy(job) {
+  $('all').disabled = $('ownRun').disabled = true
+  await job()
+  $('all').disabled = $('ownRun').disabled = false
+}
+
+async function wake() {
+  $('wake').disabled = true
+  try {
+    hive = await wakeHive(p => say(`Downloading Chrome's AI: ${Math.round(p * 100)}%`))
+    $('wake').hidden = true
+    $('all').disabled = $('ownRun').disabled = false
+    say('Ready. Each run adds a new line, so you can compare several.')
+  } catch (e) {
+    $('wake').disabled = false
+    say(`Setup failed: ${e.message}`)
+  }
+}
+
+$('wake').onclick = wake
+$('all').onclick = () => busy(async () => { for (const r of rows) await run(r.messages, r.out) })
+$('ownRun').onclick = () => {
+  const messages = $('own').value.split('\n').filter(t => t.trim()).map((text, i) => ({ user: i, text })).filter(m => isSafe(m.text))
+  if (messages.length) busy(() => run(messages, $('ownOut')))
+}
+
+const status = await aiStatus()
+if (status === 'available') await wake()
+else if (status === 'unavailable') say("This browser can't run Chrome's built-in AI. Use desktop Chrome 148 or newer.")
+else { $('wake').hidden = false; say('Chrome needs to download its AI model once. It can take a while.') }
+</script>
+</html>

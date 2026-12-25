@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Hive Chat: OBS view</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&display=swap">
+<style>
+  body { margin: 0; overflow: hidden; background: transparent }
+  canvas { display: block; width: 100vw; aspect-ratio: 16/9 }
+</style>
+<canvas id="stage"></canvas>
+<script type="module">
+// Runs inside OBS and only follows the moves sent by index.html.
+import { createCreature, MOVES } from './creature.js'
+import { EVENT } from './obs.js'
+const creature = await createCreature(document.getElementById('stage'))
+const follow = ([move, ...args]) => { if (MOVES.includes(move)) creature[move](...args) }
+addEventListener(EVENT, e => follow(JSON.parse(e.detail.move))) // from OBS
+new BroadcastChannel(EVENT).onmessage = e => follow(e.data) // from index.html in the same browser
+</script>
+</html>

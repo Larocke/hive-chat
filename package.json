@@ -1,0 +1,1 @@
+{ "type": "module", "private": true, "scripts": { "test": "node --test", "lab": "node lab/run.js", "start": "python3 -m http.server 8321 --bind 127.0.0.1" } }
