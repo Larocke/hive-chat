@@ -1,3 +1,4 @@
+import { cleanLook, EXTRAS, PALETTES, SPECIES } from './characters.js'
 import { createCreature, MOVES } from './creature.js'
 import { DEMOS, DEMO_SECONDS } from './demos.js'
 import { isSafe } from './filter.js'
@@ -11,9 +12,17 @@ const $ = id => document.getElementById(id)
 const debugging = location.hash === '#debug'
 const local = await createCreature($('stage'))
 const sameBrowser = new BroadcastChannel(EVENT) // lets stage.html be tried in another tab without OBS
-let obs
+let obs, look = cleanLook()
+const cards = [] // the small characters in the Character tab, which copy every move but keep their own species
 // Every move happens here and, when connected, in OBS too.
-const creature = Object.fromEntries(MOVES.map(move => [move, (...args) => { local[move](...args); sameBrowser.postMessage([move, ...args]); obs?.send(move, ...args) }]))
+function act(move, ...args) {
+  if (move === 'listen' || move === 'think') act('dress', look) // so OBS is right again after a restart
+  local[move](...args)
+  if (move !== 'dress') for (const card of cards) card[move](...args)
+  sameBrowser.postMessage([move, ...args])
+  obs?.send(move, ...args)
+}
+const creature = Object.fromEntries(MOVES.map(move => [move, (...args) => act(move, ...args)]))
 const SHRUG = '…HUH?', PATIENCE = 10000
 let hive, aiState = 'checking', live = false, thinking, disconnect, demo = null, demosPlayed = 0
 
@@ -177,6 +186,40 @@ for (const id of ['length', 'extra']) {
   $(id).oninput = () => { try { localStorage.setItem(id, $(id).value) } catch {} refresh() }
 }
 
+// The Character tab.
+const toggles = []
+function choose(change) {
+  look = cleanLook({ ...look, ...change })
+  try { localStorage.setItem('look', JSON.stringify(look)) } catch {}
+  showLook()
+}
+function showLook() {
+  act('dress', look)
+  for (const { button, key, name } of toggles) button.ariaPressed = String(look[key] === name)
+}
+function addChoice(box, key, name, change = { [key]: name }) {
+  const button = Object.assign(document.createElement('button'), { textContent: name, onclick: () => choose(change) })
+  toggles.push({ button, key, name })
+  $(box).append(button)
+  return button
+}
+for (const [name, { color }] of Object.entries(SPECIES)) {
+  const button = addChoice('species', 'species', name, { species: name, color })
+  const canvas = document.createElement('canvas'), frame = document.createElement('i')
+  frame.append(canvas)
+  button.replaceChildren(frame, Object.assign(document.createElement('span'), { textContent: name }))
+  createCreature(canvas).then(card => { card.dress({ species: name }); cards.push(card) })
+}
+for (const [name, [skin]] of Object.entries(PALETTES)) {
+  const button = addChoice('color', 'color', name)
+  button.textContent = ''
+  button.ariaLabel = button.title = name
+  button.style.setProperty('--color', skin)
+}
+for (const name of EXTRAS) addChoice('accessory', 'extra', name)
+try { look = cleanLook(JSON.parse(localStorage.getItem('look'))) } catch {}
+showLook()
+
 $('stageUrl').value = new URL('stage.html', location.href.split(/[?#]/)[0]).href
 $('stageUrl').onfocus = e => e.target.select()
 $('copy').onclick = async () => {
@@ -196,7 +239,10 @@ $('obs').onsubmit = e => {
     refused: 'OBS is connected, but its browser source is missing or refused the message.',
   }
   obs?.close()
-  obs = connectOBS($('obsPassword').value, status => { $('obsStatus').textContent = says[status] })
+  obs = connectOBS($('obsPassword').value, status => {
+    $('obsStatus').textContent = says[status]
+    if (status === 'live') obs.send('dress', look)
+  })
 }
 $('demo').onclick = playDemo
 startTabs()

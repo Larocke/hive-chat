@@ -18,6 +18,8 @@ To use a real chat, you need Google Chrome on a computer that can run its built-
 
 The streamer and mods can also type `!hive` in chat to start a listen of the same length.
 
+In the **Character** tab, swap the monster for a robot, which lights a bulb for each viewer, or a beehive, which sends out a bee for each one. Pick a color, and a hat, headset or bow. OBS shows the same character.
+
 ## How it works
 
 ```
@@ -46,7 +48,7 @@ Open the **OBS** tab on the page and follow the steps. The monster runs in an OB
 
 ## Privacy
 
-Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. The one exception is the `#debug` page, which keeps each listen until you close it and can save them to a file on your computer, with viewers' names replaced by numbers and blocked messages left out. Names typed inside messages stay. Old chat files you open there are read on your computer and never uploaded. The AI runs on your computer, so chat isn't sent to an AI company. The OBS password isn't saved; the two listening sliders are, in your browser. The page connects to Twitch for chat, to Google for a font, and to OBS if you ask it to.
+Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. The one exception is the `#debug` page, which keeps each listen until you close it and can save them to a file on your computer, with viewers' names replaced by numbers and blocked messages left out. Names typed inside messages stay. Old chat files you open there are read on your computer and never uploaded. The AI runs on your computer, so chat isn't sent to an AI company. The OBS password isn't saved; the two listening sliders and your character are, in your browser. The page connects to Twitch for chat, to Google for a font, and to OBS if you ask it to.
 
 ## Run it locally
 
@@ -80,9 +82,10 @@ It invents dozens of messy chats whose right answer is known, from a dozen messa
 | `filter.js` | Blocks unsafe messages and replies |
 | `emotes.js` | Turns emotes into moods |
 | `hive.js` | Counts votes, asks the AI, catches hijacks |
-| `creature.js` | Draws the monster |
+| `creature.js` | Runs the character: timing, flying messages, the speech bubble |
+| `characters.js` | Draws each species, its colors and accessories |
 | `obs.js`, `stage.html` | Shows it in OBS |
-| `tabs.js` | The tabs beside the monster |
+| `tabs.js` | The tabs beside the character |
 | `debug.js`, `reviews.js` | The debug page: hand controls and the review list |
 | `vod.js` | Finds moments in an old stream's chat to test on |
 | `lab/` | The invented chats and their test run, and the AI test page |

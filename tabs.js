@@ -1,4 +1,4 @@
-// The tabs beside the monster. index.html has the first two; the debug page adds its own.
+// The tabs beside the character. index.html has the first three; the debug page adds its own.
 const tabs = () => [...document.querySelectorAll('[role=tab]')]
 
 export function openTab(tab) {
