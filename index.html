@@ -50,7 +50,13 @@
   #sliders { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1.5rem }
   #sliders div { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem }
   #sliders input { grid-column: 1 / -1 }
-  @media (min-width: 60.01rem) { #show { max-width: max(18rem, calc((100vh - 23rem) * 16 / 9)) } }
+  #liveBox { grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: .5rem .75rem; padding: .75rem 1rem; border: 2px solid var(--ink); border-radius: 12px; background: #fff }
+  #liveBox p, #meter { grid-column: 1 / -1 }
+  #live { min-width: 5rem }
+  #live[aria-checked=true] { background: var(--ink); color: #fff }
+  #meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden }
+  #meter i { display: block; height: 100%; width: 0; background: var(--coral) }
+  @media (min-width: 60.01rem) { #show { max-width: max(18rem, calc((100vh - 34rem) * 16 / 9)) } }
   @media (max-width: 60rem) { main { grid-template-columns: minmax(0, 1fr); padding: 1rem } #left { position: static } }
   @media (max-width: 34rem) { #listenRow, #sliders { grid-template-columns: 1fr } }
 
@@ -131,6 +137,14 @@
       <input id="extra" type="range" min="0" max="15" value="0">
     </div>
   </div>
+  <section id="liveBox">
+    <h2 id="liveTitle">Live mode</h2>
+    <label for="chatty">Quiet</label><input id="chatty" type="range" min="0" max="1" step=".25" value=".5" aria-label="How often it speaks" aria-describedby="chattyText"><span>Chatty</span>
+    <button id="live" role="switch" aria-checked="false" aria-labelledby="liveTitle" disabled>Off</button>
+    <p id="liveStatus"></p>
+    <div id="meter" hidden><i></i></div>
+    <p id="chattyText" class="soft"></p>
+  </section>
 </div>
 <div id="tabs">
   <div role="tablist" aria-label="Tools">
@@ -152,7 +166,7 @@
         <button class="main">Connect</button>
       </form>
       <p id="status" role="status">Not connected.</p>
-      <p class="soft">You don't need to log in. The streamer and mods can also type <b>!hive</b> in chat to start a listen.</p>
+      <p class="soft">You don't need to log in. The streamer and mods can also type <b>!hive</b> in chat to start a listen, and <b>!hive off</b> to stop live mode.</p>
     </section>
   </div>
   <div role="tabpanel" id="obsPanel" aria-labelledby="obsTab" hidden>

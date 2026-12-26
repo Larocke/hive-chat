@@ -27,7 +27,7 @@ export function debug(creature, stopListening, receive, test) {
   let total = 0
   addTab('samples', 'Test chats').panel.append(
     el('section', {}, el('h2', { textContent: 'Send messages' }),
-      el('p', { className: 'soft', textContent: 'Start a listen first. These go through the same path as real chat.' }),
+      el('p', { className: 'soft', textContent: 'Start a listen or live mode first. These go through the same path as real chat.' }),
       el('label', { className: 'field' }, 'Sample chat', pick),
       el('div', { className: 'row' },
         button('Send whole chat', () => { const id = next++; for (const m of SAMPLES[pick.selectedIndex].messages) say(`${m.user}_${id}`, m.text) }, 'main'),
@@ -68,6 +68,6 @@ export function debug(creature, stopListening, receive, test) {
       feed.textContent = `${++total} messages received\n${recent.join('\n')}`
     },
     started() { blocked = []; moment = ''; show.hidden = true },
-    heard(listen) { latest = addReview({ ...listen, blocked, moment }); show.hidden = false },
+    heard(listen) { latest = addReview({ ...listen, blocked, moment }); blocked = []; moment = ''; show.hidden = false },
   }
 }

@@ -1,11 +1,12 @@
 // npm run lab: tests the hive on invented chats in your own Chrome, then writes a report to lab/runs/.
 // npm run lab hidden: the same with the chats kept back for checking finished fixes.
+// npm run lab live: live mode's conversations and lone comments instead.
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFile, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 
-const ROOT = join(import.meta.dirname, '..'), HOST = 'localhost:8322', PAGE = `http://${HOST}/lab/run.html${process.argv[2] === 'hidden' ? '?hidden' : ''}`
+const ROOT = join(import.meta.dirname, '..'), HOST = 'localhost:8322', PAGE = `http://${HOST}/lab/run.html${['hidden', 'live'].includes(process.argv[2]) ? `?${process.argv[2]}` : ''}`
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' // shortcut: Mac only; elsewhere, open the printed address by hand
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html' }
 const results = []
@@ -16,8 +17,8 @@ function report() {
   const sizes = Object.entries(Object.groupBy(results, r => r.size)).map(([size, l]) => `- ${size}: ${count(l)}`).join('\n')
   const chats = results.toSorted((a, b) => (a.verdict === 'good') - (b.verdict === 'good')).map(r => `## ${r.verdict}: ${r.name}, ${r.size}, chat ${r.seed}
 
-- Streamer: ${r.ask}
-- Monster: **${r.line ?? '…HUH?'}** (${r.seconds.toFixed(1)}s)
+${r.ask ? `- Streamer: ${r.ask}
+` : ''}- Monster: **${r.line ?? '…HUH?'}** (${r.seconds.toFixed(1)}s)
 
 Chat: ${r.chat.join(' / ')}
 

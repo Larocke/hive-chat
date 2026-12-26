@@ -9,7 +9,7 @@ export function channelName(input) {
   return /^[a-z0-9_]{2,25}$/.test(name) ? name : null
 }
 
-// One raw chat line -> { user, text, mod }, or null if it isn't a viewer talking.
+// One raw chat line -> { user, text, mod, to }, or null if it isn't a viewer talking. to is who they are answering, or ''.
 export function parseMessage(raw) {
   const m = raw.match(/^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #\w+ :(.*)$/s)
   if (!m || BOT.test(m[2])) return null
@@ -18,7 +18,8 @@ export function parseMessage(raw) {
     .replace(/[\p{Cc}\p{Cf}\u{E0000}-\u{E007F}]/gu, c => c === '\u200d' ? c : '') // invisible characters, keeping joined emoji
     .replace(/^(@\w+[,:]?\s*)+/, '') // names of people being replied to
     .trim()
-  return text ? { user: m[2], text, mod: /(?:^|[;,=])(broadcaster|moderator|lead_moderator)\//.test(m[1] ?? '') } : null
+  const to = m[1]?.match(/(?:^|;)reply-parent-user-login=(\w+)/)?.[1] ?? m[3].match(/(?<!\S)@(\w+)/)?.[1].toLowerCase() ?? ''
+  return text ? { user: m[2], text, to, mod: /(?:^|[;,=])(broadcaster|moderator|lead_moderator)\//.test(m[1] ?? '') } : null
 }
 
 // onStatus gets 'connecting', 'live', 'missing' (no such channel) or 'reconnecting'. Returns a function that disconnects.

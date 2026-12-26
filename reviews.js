@@ -4,14 +4,14 @@ import { tally } from './hive.js'
 export const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e }
 
 // What gets saved. Viewers become numbers, and blocked messages are only counted, since they can hold personal details.
-export function record({ messages, blocked, line, problem, seconds, moment = '' }) {
+export function record({ messages, blocked, line, problem, seconds, moment = '', given = tally(messages) }) {
   const viewers = [...new Set(messages.map(m => m.user))]
   return {
     time: new Date().toISOString(),
     moment, // in an old stream; empty for a live listen
     asked: '', line, problem, verdict: '', notes: '',
     seconds: +seconds.toFixed(1),
-    given: tally(messages),
+    given,
     blocked: blocked.length,
     messages: messages.map(m => `viewer ${viewers.indexOf(m.user) + 1}: ${m.text}`),
   }

@@ -10,11 +10,17 @@ test('channel names and links are understood, junk is refused', () => {
   for (const bad of ['', 'two words', 'https://youtube.com/cave', 'a\r\nJOIN #b']) assert.equal(channelName(bad), null)
 })
 test('messages are cleaned up', () => {
-  assert.deepEqual(parseMessage(say('go left: now')), { user: 'ann', text: 'go left: now', mod: false })
+  assert.deepEqual(parseMessage(say('go left: now')), { user: 'ann', text: 'go left: now', mod: false, to: '' })
   assert.equal(parseMessage(say('\x01ACTION jumps\x01')).text, 'jumps')
   assert.equal(parseMessage(say('@streamer @bob go left')).text, 'go left')
   assert.equal(parseMessage(say('yes \u{E0000}')).text, 'yes')
   assert.equal(parseMessage(say('👨‍🚀')).text, '👨‍🚀')
+})
+test('who a message answers is known, from a reply or an @name', () => {
+  assert.equal(parseMessage(say('@Bob go left')).to, 'bob')
+  assert.equal(parseMessage(say('I think @Bob is right')).to, 'bob')
+  assert.equal(parseMessage(say('@Bob yes').replace('mod=0', 'reply-parent-user-login=bob_real;mod=0')).to, 'bob_real')
+  assert.equal(parseMessage(say('mail me@home')).to, '')
 })
 test('mods and the streamer are recognised, and text cannot fake it', () => {
   assert.equal(parseMessage(say('hi', 'subscriber/3,moderator/1')).mod, true)

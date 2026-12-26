@@ -6,7 +6,7 @@ const BITE = .55, BITE_GAP = .22 // seconds a message flies, and the least time 
 
 const font = size => `${size}px Chango, "Arial Black", sans-serif`
 
-export const MOVES = ['idle', 'listen', 'countdown', 'hear', 'think', 'speak', 'dress']
+export const MOVES = ['idle', 'listen', 'countdown', 'hear', 'think', 'speak', 'dress', 'follow']
 
 export async function createCreature(canvas) {
   const g = canvas.getContext('2d')
@@ -45,6 +45,9 @@ export async function createCreature(canvas) {
     g.restore()
   }
 
+  const shorten = text => text.length > 24 ? `${text.slice(0, 23)}…` : text
+  const height = n => 300 + (n * 67) % 120 // where a message starts, so they don't overlap
+
   function draw() {
     const t = now - since, move = calm.matches ? 0 : 1, { call, snores, draw: drawBody } = SPECIES[look.species]
     if (state === 'speaking' && t > hold) return api.idle()
@@ -53,7 +56,7 @@ export async function createCreature(canvas) {
     g.clearRect(0, 0, W, H)
     g.lineJoin = g.lineCap = 'round'
     const { mouth: [mouthX, mouthY], head } = drawBody(g, PALETTES[look.color], {
-      state, now, t, move, viewers,
+      state: state === 'following' ? 'listening' : state, now, t, move, viewers,
       shrink: shrinkAt ? 1 - (now - shrinkAt) / .35 : 1,
       chew: state === 'thinking' ? Math.sin(now * 20) * move : 0,
       yell: state === 'speaking' ? Math.abs(Math.sin(t * 11)) * clamp(1.9 - t) * move : 0,
@@ -91,13 +94,26 @@ export async function createCreature(canvas) {
       if (state !== 'listening') return
       const color = COLORS[heard.size % COLORS.length], last = food.at(-1)?.at ?? -1
       const flies = now - last >= BITE_GAP
-      if (flies) food.push({ text: text.length > 24 ? `${text.slice(0, 23)}…` : text, color, at: now, y: 300 + (heard.size * 67) % 120 })
+      if (flies) food.push({ text: shorten(text), color, at: now, y: height(heard.size) })
       if (heard.has(user)) return
       heard.add(user)
       if (viewers.length < CROWD) viewers.push({ color, born: now + (flies ? BITE : 0) })
     },
+    // Live mode: awake, with no caption or countdown, showing the people behind chat's leading idea: [{ user, text }].
+    // Sent every second, so OBS catches up by itself.
+    follow(people) {
+      if (state !== 'following') { viewers = []; food = []; shrinkAt = 0; enter('following') }
+      viewers = viewers.filter(v => people.some(p => p.user === v.user))
+      for (const { user, text } of people) {
+        if (viewers.length >= CROWD || viewers.some(v => v.user === user)) continue
+        const color = COLORS.find(c => !viewers.some(v => v.color === c)) ?? COLORS[viewers.length % COLORS.length]
+        const at = Math.max(now, (food.at(-1)?.at ?? -1) + BITE_GAP), flies = at < now + 2 // time stands still in a hidden tab, so don't let them pile up
+        if (flies) food.push({ text: shorten(text), color, at, y: height(viewers.length) })
+        viewers.push({ user, color, born: flies ? at + BITE : now })
+      }
+    },
     think() { enter('thinking') },
-    speak(text) { line = text.trim().replace(/(.)\1{4,}/gu, '$1$1$1$1'); hold = 3 + line.split(' ').length * .4; enter('speaking') },
+    speak(text) { line = text.trim().replace(/(.)\1{4,}/gu, '$1$1$1$1'); hold = 3 + line.split(' ').length * .4; enter('speaking'); return hold },
     dress(next) { look = cleanLook(next) },
   }
 

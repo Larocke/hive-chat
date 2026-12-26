@@ -1,9 +1,10 @@
-import { cleanLook, EXTRAS, PALETTES, SPECIES } from './characters.js'
+import { cleanLook, CROWD, EXTRAS, PALETTES, SPECIES } from './characters.js'
 import { createCreature, MOVES } from './creature.js'
 import { DEMOS, DEMO_SECONDS } from './demos.js'
 import { isSafe } from './filter.js'
-import { aiStatus, answer, wakeHive } from './hive.js'
+import { aiStatus, answer, chime, given, wakeHive, within } from './hive.js'
 import { createListener } from './listener.js'
+import { createLive, settings } from './live.js'
 import { connectOBS, EVENT } from './obs.js'
 import { startTabs } from './tabs.js'
 import { channelName, connect } from './twitch.js'
@@ -17,10 +18,11 @@ const cards = [] // the small characters in the Character tab, which copy every 
 // Every move happens here and, when connected, in OBS too.
 function act(move, ...args) {
   if (move === 'listen' || move === 'think') act('dress', look) // so OBS is right again after a restart
-  local[move](...args)
+  const result = local[move](...args)
   if (move !== 'dress') for (const card of cards) card[move](...args)
   sameBrowser.postMessage([move, ...args])
   obs?.send(move, ...args)
+  return result
 }
 const creature = Object.fromEntries(MOVES.map(move => [move, (...args) => act(move, ...args)]))
 const SHRUG = '…HUH?', PATIENCE = 10000
@@ -35,37 +37,94 @@ const listener = createListener({
   onEnd: speakFor,
 })
 
-async function speakFor(messages) {
-  const mine = thinking = new AbortController(), script = hive ? null : demo, start = performance.now()
+// options is for live mode: what it could speak about, best first. If none works out, it makes small talk rather than shrug.
+async function speakFor(messages, options = null) {
+  const mine = thinking = new AbortController(), script = hive ? null : demo, start = performance.now(), asked = seconds()
   creature.think()
   refresh()
-  let line = null, problem = ''
+  let line = null, problem = '', found = null
+  const signal = AbortSignal.any([mine.signal, AbortSignal.timeout(PATIENCE)])
   try {
     if (script) {
       await wait(1)
       line = script.line
     } else if (!hive) throw new Error("Chrome's AI isn't set up")
-    else line = await answer(hive, messages, AbortSignal.any([mine.signal, AbortSignal.timeout(PATIENCE)]))
+    else if (options) {
+      found = await within(signal, chime(hive, options, lately, signal))
+      line = found?.line ?? null
+    } else line = await within(signal, answer(hive, messages, signal))
   } catch (e) {
     problem = e.message
     if (hive && !mine.signal.aborted) { hive.destroy(); hive = null; checkAI() } // the AI may have crashed, so start it again
   }
+  if (thinking === mine) thinking = null
   if (mine.signal.aborted) return // a newer listen took over
-  creature.speak(line ?? SHRUG)
-  $('said').replaceChildren(`Chat says${script ? ' (prewritten, because the AI is not set up here)' : ''}: `, Object.assign(document.createElement('b'), { textContent: line ?? SHRUG }))
-  if (!script) panel?.heard({ messages, line: line ?? SHRUG, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
+  const shown = line ?? (options ? nextSmallTalk() : SHRUG), used = found?.option ?? options?.[0]
+  if (!script) panel?.heard({ messages: used?.messages ?? messages, given: used && given(used), line: shown, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
+  say(shown)
+  if (options) {
+    if (used !== options[0]) brain?.spoke(asked, options[0]) // it didn't work out, so don't try it again next second
+    brain?.spoke(asked, used, found?.chosen)
+    lately = [...lately, shown].slice(-5)
+  } else if (!script) brain?.spoke(seconds())
+  $('said').replaceChildren(`Chat says${script ? ' (prewritten, because the AI is not set up here)' : ''}: `, Object.assign(document.createElement('b'), { textContent: shown }))
 }
+
+// Live mode. brain is null when it's off. Nothing here waits for the animation or trusts timers alone,
+// since Chrome pauses one and slows the other when this page is hidden behind a game.
+const SMALL_TALK = ['JUST CHATTING IN HERE!', 'NOTHING TO SEE. JUST VIBES.', 'WE ARE NOT EVEN WATCHING.']
+let brain = null, unaskedThought = false, quietUntil = 0, checkedAt = 0, smallTalk = 0, lately = []
+const nextSmallTalk = () => SMALL_TALK[smallTalk++ % SMALL_TALK.length]
+const seconds = () => performance.now() / 1000, chatty = () => +$('chatty').value
+function say(line) { quietUntil = seconds() + creature.speak(line) + .3 }
+
+function setLive(on) {
+  if (on === !!brain) return
+  brain = on ? createLive() : null
+  lately = []
+  if (unaskedThought) thinking?.abort()
+  if (!on && !demo && !listener.mode) creature.idle() // also takes down a line a mod didn't like
+  $('meter').hidden = !on
+  refresh()
+  followChat()
+}
+async function followChat() {
+  if (!brain) return
+  checkedAt = seconds()
+  const now = brain.check(checkedAt, chatty()), agreeing = now.backers.length >= 3 && !now.warming && now.strength >= .5
+  $('meter').firstElementChild.style.width = `${now.strength * 100}%`
+  $('liveStatus').textContent = agreeing ? `${now.backers.length} of ${now.people} people agree: ${now.label}` : now.talkers.length ? `${now.talkers.length} people are talking to each other.` : 'Following chat.'
+  if (demo || listener.mode || thinking || checkedAt < quietUntil) return // busy with something else
+  if (!now.options.length) return creature.follow((agreeing ? now.backers : now.talkers).slice(0, CROWD))
+  if (now.options[0].kind === 'chatting') { brain.spoke(checkedAt, now.options[0]); return say(nextSmallTalk()) }
+  unaskedThought = true
+  await speakFor([], now.options)
+  unaskedThought = false
+}
+setInterval(followChat, 1000)
 
 // Every message comes through here, real or from the debug panel.
 function receive(message) {
   const safe = isSafe(message.text)
   panel?.log(message, safe, listener.mode)
+  if (message.mod && /^!hive\s+off\b/i.test(message.text)) return setLive(false)
+  if (brain && safe && !demo && !message.text.startsWith('!')) {
+    brain.hear(message, seconds())
+    if (seconds() - checkedAt > 1) followChat() // messages keep arriving on time when timers don't
+  }
   if (safe && (hive || demo || debugging)) listener.hear(message)
 }
 
 function refresh() {
   const listening = !demo && listener.mode, length = $('length').value, extra = $('extra').value
   $('toggle').disabled = demo || !debugging && !(live && hive)
+  $('live').disabled = $('toggle').disabled && !brain
+  $('live').ariaChecked = String(!!brain)
+  $('live').textContent = brain ? 'On' : 'Off'
+  const { gap, quiet } = settings(chatty())
+  $('chatty').ariaValueText = ['Quiet', 'Fairly quiet', 'Middle', 'Fairly chatty', 'Chatty'][chatty() * 4]
+  $('chattyText').textContent = `Speaks about every ${gap} seconds. If nobody types, it makes small talk after ${quiet / 60} minute${quiet === 60 ? '' : 's'}.`
+  if (!brain) $('liveStatus').textContent = 'Off. When on, it listens by itself and speaks for whatever chat is saying.'
   $('listen').disabled = $('toggle').disabled || listening === 'timed'
   $('toggle').textContent = listening ? 'Stop' : `Listen for ${length} seconds`
   $('toggle').classList.toggle('on', !!listening)
@@ -79,6 +138,7 @@ function refresh() {
 // What to do next, so a greyed-out button is never a mystery.
 function hint() {
   if (demo) return 'Playing a demo with a made-up chat.'
+  if (brain) return 'Live mode is on. You can still listen yourself, and it takes over.'
   if (live && hive) return 'Ask chat something, then hold the button while they answer.'
   if (debugging && !live) return 'No chat connected. You can still listen, and send messages from the Test chats tab.'
   if (aiState === 'unavailable') return "This browser can't run the AI, so it can't answer a real chat. The demo still works."
@@ -137,7 +197,7 @@ async function checkAI() {
     ? "This browser can't run the AI. Use Google Chrome on a computer with 22 GB free, and 16 GB of memory or a good graphics card."
     : 'Chrome needs to download its AI once. It can take a while.'
 }
-const panel = debugging ? (await import('./debug.js')).debug(creature, () => { listener.cancel(); refresh() }, receive, messages => {
+const panel = debugging ? (await import('./debug.js')).debug(creature, () => { setLive(false); listener.cancel(); refresh() }, receive, messages => {
   thinking?.abort()
   endDemo()
   speakFor(messages)
@@ -147,6 +207,7 @@ function join(input) {
   const channel = channelName(input)
   if (!channel) { $('status').textContent = "That doesn't look like a Twitch channel name."; return }
   disconnect?.()
+  setLive(false)
   listener.cancel()
   thinking?.abort()
   creature.idle()
@@ -179,9 +240,10 @@ button.onkeyup = e => { if (isKey(e)) listener.release() }
 button.onpointerup = button.onpointercancel = button.onblur = listener.release
 button.oncontextmenu = e => e.preventDefault() // a long press on a touchscreen
 $('toggle').onclick = listener.toggle
+$('live').onclick = () => setLive(!brain)
 
 // The browser can refuse storage; the sliders then just start at their defaults.
-for (const id of ['length', 'extra']) {
+for (const id of ['length', 'extra', 'chatty']) {
   try { $(id).value = localStorage.getItem(id) ?? $(id).value } catch {}
   $(id).oninput = () => { try { localStorage.setItem(id, $(id).value) } catch {} refresh() }
 }

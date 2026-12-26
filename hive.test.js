@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { answer, suspects, tally, withoutOwnWords } from './hive.js'
+import { answer, chime, suspects, tally, within, withoutOwnWords } from './hive.js'
 import { SAMPLES } from './samples.js'
 
 const from = (...pairs) => pairs.map(([user, text]) => ({ user, text }))
@@ -109,4 +109,47 @@ test('unsafe, empty and silent cases give no line', async () => {
   const silent = fakeHive('HELLO')
   assert.equal(await answer(silent, []), null)
   assert.equal(silent.prompts.length, 0)
+})
+
+// Stands in for Chrome's AI in live mode, which starts a fresh session for each conversation or comment.
+function fakeAI(t, ...replies) {
+  const prompts = []
+  globalThis.LanguageModel = { create: async () => ({ destroy() {}, prompt: async p => { prompts.push(p); return JSON.stringify(replies.shift()) } }) }
+  t.after(() => { delete globalThis.LanguageModel })
+  return prompts
+}
+const talk = { kind: 'talk', messages: [{ user: 'ann_99', to: 'bob', text: 'flat bread again' }, { user: 'bob', to: 'ann_99', text: 'feed the starter' }] }
+const comment = { kind: 'comment', messages: from(['cat', 'who invented soup'], ['dan', 'my boat sank']) }
+test('a conversation reaches the AI with who answers whom, but no names', async t => {
+  const prompts = fakeAI(t, { line: 'FEED THE BREAD!' })
+  assert.deepEqual(await chime(null, [talk, comment], []), { option: talk, line: 'FEED THE BREAD!', chosen: null })
+  assert.match(prompts[0], /A to B: flat bread again\nB to A: feed the starter/)
+  assert.doesNotMatch(prompts[0], /ann|bob/)
+})
+test('the comment the AI picked is known', async t => {
+  fakeAI(t, { pick: 2, line: 'MY BOAT SANK!' })
+  assert.equal((await chime(null, [comment], [])).chosen.user, 'dan')
+})
+test('an unsafe line, a line just said or a made-up pick moves on to the next option', async t => {
+  const good = { pick: 1, line: 'WHO INVENTED SOUP?' }
+  for (const bad of ['CALL 555-0142', 'Bread!!', ' ']) {
+    fakeAI(t, { line: bad }, good)
+    assert.equal((await chime(null, [talk, comment], ['BREAD!'])).line, good.line)
+  }
+  fakeAI(t, { pick: 7, line: 'HM' }, { line: 'BREAD!' })
+  assert.equal((await chime(null, [comment, talk], [])).option, talk)
+  fakeAI(t, { line: 'bit.ly/x www.spam.com' })
+  assert.equal(await chime(null, [talk], []), null)
+})
+test('the AI is told when a conversation is about a loss', async t => {
+  const prompts = fakeAI(t, { line: 'SO SORRY.' }, { line: 'OH NO!' })
+  await chime(null, [{ kind: 'talk', messages: from(['a', 'had to put my dog down today'], ['b', 'so sorry']) }], [])
+  await chime(null, [{ kind: 'talk', messages: from(['a', 'he died to the boss again'], ['b', 'that boss is rough']) }], [])
+  assert.match(prompts[0], /^Sad news/)
+  assert.doesNotMatch(prompts[1], /Sad news/)
+})
+test('an AI that hangs is given up on', async () => {
+  await assert.rejects(within(AbortSignal.timeout(5), new Promise(() => {})), /timeout/i)
+  await assert.rejects(within(AbortSignal.abort(new Error('stopped')), new Promise(() => {})), /stopped/)
+  assert.equal(await within(AbortSignal.timeout(50), Promise.resolve('YES!')), 'YES!')
 })

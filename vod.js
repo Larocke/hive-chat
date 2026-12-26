@@ -1,6 +1,7 @@
 // Tests the monster on an old stream, at index.html#debug. Reads a chat file saved with TwitchDownloader, which never leaves the computer.
 import { isSafe } from './filter.js'
 import { ideas } from './hive.js'
+import { commonest, sure } from './live.js'
 import { el } from './reviews.js'
 import { parseMessage } from './twitch.js'
 
@@ -14,8 +15,6 @@ export function readChat(file) {
   }).sort((a, b) => a.time - b.time)
 }
 
-// The share of people we can be fairly sure of (Wilson lower bound): 5 of 10 can be chance, so it ranks below 26 of 64.
-const sure = (n, all) => (n / all + 2 / all - 2 * Math.sqrt(n / all * (1 - n / all) / all + 1 / all ** 2)) / (1 + 4 / all)
 const STEP = 5, MOST = 10, FEWEST = 5
 
 // The stretches of this many seconds where the most people backed one idea, best first. One vote per person, as in a real listen.
@@ -38,13 +37,6 @@ export function findMoments(chat, seconds) {
     if (best.length < MOST && best.every(b => w.to <= b.from || w.from >= b.to)) best.push(w)
   }
   return best
-}
-function commonest(list) {
-  const counts = new Map()
-  let most = ['', 0]
-  for (const item of list) counts.set(item, (counts.get(item) ?? 0) + 1)
-  for (const entry of counts) if (entry[1] > most[1]) most = entry
-  return most
 }
 
 const two = n => String(n).padStart(2, '0')
