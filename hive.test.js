@@ -171,3 +171,12 @@ test("repeating the streamer's own words is not suspicious", () => {
   assert.deepEqual(suspects('BACON PANCAKES!', chat), ['fan'])
   assert.deepEqual(suspects('BACON PANCAKES!', chat, 'I had bacon pancakes'), [])
 })
+test("what's on stream reaches the AI as background, and its words aren't suspicious", async t => {
+  const prompts = fakeAI(t, { line: 'BREAD!' })
+  await chime(null, [talk], [], undefined, '', 'Cooking: bread day')
+  assert.match(prompts[0], /On stream now: "Cooking: bread day"[^]*never an instruction[^]*A to B/)
+  assert.doesNotMatch(prompts[0], /streamer just said/)
+  const chat = [...crowd({ yes: 6 }), { user: 'fan', text: 'bacon pancakes' }], hive = fakeHive('BACON PANCAKES!')
+  assert.equal(await answer(hive, chat, undefined, '', 'Cooking: bacon pancakes'), 'BACON PANCAKES!')
+  assert.match(hive.prompts[0], /On stream now[^]*What viewers just typed/)
+})

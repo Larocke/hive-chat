@@ -1,4 +1,5 @@
-// Reads a public Twitch chat without a login. Nothing is stored or sent anywhere else.
+// Reads a public Twitch chat, and what the channel is streaming, without a login. Nothing is stored.
+import { isSafe } from './filter.js'
 
 // shortcut: a viewer whose name ends in "bot" is ignored too; list bots by name if that ever matters.
 const BOT = /bot$|^(streamelements|streamlabs|botrixoficial)$/
@@ -7,6 +8,19 @@ const BOT = /bot$|^(streamelements|streamlabs|botrixoficial)$/
 export function channelName(input) {
   const name = input.trim().toLowerCase().replace(/^(https?:\/\/)?((www|m)\.)?twitch\.tv\/(popout\/)?/, '').replace(/^[#@]/, '').split(/[/?#]/)[0]
   return /^[a-z0-9_]{2,25}$/.test(name) ? name : null
+}
+
+// The channel's category and title, like "Chess: road to 2000", or '' if unknown. Never fails: it's only background for the AI.
+// Twitch wants a login for this, so it comes from DecAPI, which answers in plain text, even for some of its errors.
+export async function whatsOn(channel) {
+  const ask = async (what, longest) => {
+    try {
+      const reply = await fetch(`https://decapi.me/twitch/${what}/${channel}`, { signal: AbortSignal.timeout(8000) })
+      const text = reply.ok ? (await reply.text()).replace(/\s+/g, ' ').trim() : ''
+      return /^(user not found|\[?error)/i.test(text) || !isSafe(text) ? '' : text.slice(0, longest)
+    } catch { return '' }
+  }
+  return (await Promise.all([ask('game', 50), ask('title', 100)])).filter(Boolean).join(': ')
 }
 
 // One raw chat line -> { user, text, mod, to }, or null if it isn't a viewer talking. to is who they are answering, or ''.

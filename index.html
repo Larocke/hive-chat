@@ -178,6 +178,11 @@
       <p id="status" role="status">Not connected.</p>
       <p class="soft">You don't need to log in. The streamer and mods can also type <b>!hive</b> in chat to start a listen, and <b>!hive off</b> to stop live mode.</p>
     </section>
+    <section id="streamBox" hidden>
+      <h2><label for="stream">What's on stream</label></h2>
+      <input id="stream" maxlength="160" autocomplete="off" placeholder="The game and what you're doing" aria-describedby="streamText">
+      <p id="streamText" class="soft">Helps the AI understand chat. The category and title update every 5 minutes, until you type your own.</p>
+    </section>
   </div>
   <div role="tabpanel" id="obsPanel" aria-labelledby="obsTab" hidden>
     <section>
@@ -200,7 +205,7 @@
     <p class="soft">Your choice is remembered in this browser, and shown in OBS too.</p>
   </div>
 </div>
-<footer>Chat is read only while connected and never saved, and the AI runs on your computer. If you let it hear the streamer, that sound stays on your computer too, and only the last 25 seconds are kept. The page also loads a font from Google. Not affiliated with Twitch.</footer>
+<footer>Chat is read only while connected and never saved, and the AI runs on your computer. If you let it hear the streamer, that sound stays on your computer too, and only the last 25 seconds are kept. The page also loads a font from Google, and asks DecAPI, an independent service, for the title and category of the channel you connect to. Not affiliated with Twitch.</footer>
 </main>
 <script type="module" src="app.js"></script>
 </html>

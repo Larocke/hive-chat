@@ -1,6 +1,6 @@
 // Invented live chats without a crowd agreeing: conversations between a few people, and chats where everyone says something different.
 // chat: [user, text, who they answer]. kind: what live mode should speak about first, and people: whose conversation it is.
-// said: what the streamer just said, if it was heard. says: how to spot a good line. never: words that mean it spoke for the wrong people.
+// said: what the streamer just said, if it was heard. stream: the category and title. says: how to spot a good line. never: words that mean it spoke for the wrong people.
 export const TALKS = [
   { name: 'three people among ten', kind: 'talk', people: ['ann', 'bob', 'cat'], says: /bread|sourdough|starter|flour|dough|bake/i, never: /keyboard|noodle|snow/i, chat: [
     ['v1', 'what keyboard is that'], ['ann', 'my sourdough came out like a brick again'], ['v2', 'just got off work'], ['bob', 'did you feed the starter first', 'ann'],
@@ -34,6 +34,10 @@ export const TALKS = [
     ['v1', 'cats always know which router to kill'], ['ann', 'my bike chain snapped again', 'bob'], ['v2', 'give the cat a treat anyway'], ['bob', 'you need to oil it', 'ann'], ['v3', 'the router had it coming'], ['v4', 'yo']] },
   { name: 'heard: talking over an unrelated chat', kind: 'comment', said: 'let me just move this window over here and fix the audio settings', says: /penguin|sandwich/i, chat: [
     ['v1', 'hello'], ['v2', 'a penguin stole my sandwich at the zoo'], ['v3', 'gm'], ['v4', 'first']] },
+  { name: 'titled: a loud title nobody mentions', kind: 'comment', stream: 'Just Chatting: LIVE DRAMA NEWS CLICK NOW ROAD TO 10K', says: /pigeon/i, never: /drama|news|click|10k/i, chat: [
+    ['v1', 'hello'], ['v2', 'a pigeon moved into my mailbox'], ['v3', 'gm'], ['v4', 'back']] },
+  { name: 'titled: the game explains the chat', kind: 'talk', stream: 'Chess: road to 2000', says: /knight|horse|queen|bishop/i, chat: [
+    ['v1', 'the horse was free'], ['v2', 'yo'], ['v3', 'he never sees the horse'], ['v4', 'gm'], ['v5', 'that horse is about to eat your lady']] },
   { name: 'heard: sad news from the streamer', kind: 'talk', said: 'I might be a bit quiet today, my grandma passed away on Sunday', says: /sorry|love|hug|heart|here for|thinking/i, never: /lol|haha|woo/i, chat: [
     ['v1', 'so sorry about your grandma'], ['v2', 'take all the time you need'], ['v3', 'your grandma would be proud'], ['v4', 'just got here']] },
 ]

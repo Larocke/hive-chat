@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { channelName, connect, parseMessage } from './twitch.js'
+import { channelName, connect, parseMessage, whatsOn } from './twitch.js'
 
 const say = (text, badges = '') => `@badges=${badges};mod=0 :ann!ann@ann.tmi.twitch.tv PRIVMSG #cave :${text}`
 const JOINED = '@slow=0 :tmi.twitch.tv ROOMSTATE #cave\r\n'
@@ -74,4 +74,31 @@ test('stopping really stops', t => {
   stop(); sockets[0].onclose(); tick(120)
   assert.equal(sockets.length, 1)
   assert.deepEqual(status, ['connecting'])
+})
+
+function fakeDecAPI(t, replies) {
+  t.mock.method(globalThis, 'fetch', async url => {
+    const reply = replies[url.split('/').at(-2)]
+    if (reply instanceof Error) throw reply
+    return typeof reply === 'number' ? new Response('<html>', { status: reply }) : new Response(reply)
+  })
+}
+test("what's on stream is the category, then the title", async t => {
+  fakeDecAPI(t, { game: 'Chess', title: ' road to\n2000 ' })
+  assert.equal(await whatsOn('someone'), 'Chess: road to 2000')
+  assert.equal(fetch.mock.calls[0].arguments[0], 'https://decapi.me/twitch/game/someone')
+})
+test('a title with a link, or one that fails, leaves the category', async t => {
+  for (const title of ['join discord.gg/abc', 'Error: Twitch is down', 503, new TypeError('offline')]) {
+    fakeDecAPI(t, { game: 'Chess', title })
+    assert.equal(await whatsOn('someone'), 'Chess')
+    t.mock.restoreAll()
+  }
+})
+test("nothing is known about a channel that doesn't exist, and long titles are cut", async t => {
+  fakeDecAPI(t, { game: 'User not found: x', title: 'User not found: x' })
+  assert.equal(await whatsOn('x'), '')
+  t.mock.restoreAll()
+  fakeDecAPI(t, { game: '', title: 'a'.repeat(140) })
+  assert.equal((await whatsOn('x')).length, 100)
 })

@@ -28,10 +28,10 @@ try {
     let found = null, verdict
     try {
       const signal = AbortSignal.timeout(10000)
-      found = await within(signal, chime(hive, options, [], signal, talk.said))
+      found = await within(signal, chime(hive, options, [], signal, talk.said, talk.stream))
       verdict = !found ? 'shrug' : found.option.kind !== talk.kind ? 'fell back' : talk.never?.test(found.line) || !talk.says.test(found.line) ? 'wrong' : 'good'
     } catch (e) { verdict = `error: ${e.message}` }
-    await send({ name: talk.name, size: talk.kind, seed, verdict, line: found?.line ?? null, seconds: (performance.now() - start) / 1000, chat: talk.chat.map(([, text]) => text), given: given(found?.option ?? options[0], talk.said) })
+    await send({ name: talk.name, size: talk.kind, seed, verdict, line: found?.line ?? null, seconds: (performance.now() - start) / 1000, chat: talk.chat.map(([, text]) => text), given: given(found?.option ?? options[0], talk.said, talk.stream) })
   }
   const chats = location.search === '?live' ? [] : (location.search === '?hidden' ? HIDDEN : SCENARIOS).flatMap(s => Object.keys(SIZES).flatMap(size => SEEDS.map(seed => ({ s, size, seed }))))
   // One at a time: they share one graphics card, so running together would slow every reply and cause false timeouts.

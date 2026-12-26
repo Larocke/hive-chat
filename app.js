@@ -8,7 +8,7 @@ import { createListener } from './listener.js'
 import { createLive, settings } from './live.js'
 import { connectOBS, EVENT } from './obs.js'
 import { startTabs } from './tabs.js'
-import { channelName, connect } from './twitch.js'
+import { channelName, connect, whatsOn } from './twitch.js'
 
 const $ = id => document.getElementById(id)
 const debugging = location.hash === '#debug'
@@ -28,6 +28,8 @@ function act(move, ...args) {
 const creature = Object.fromEntries(MOVES.map(move => [move, (...args) => act(move, ...args)]))
 const SHRUG = '…HUH?', PATIENCE = 10000
 let hive, aiState = 'checking', live = false, thinking, disconnect, demo = null, demosPlayed = 0
+let channel = '', streamEdited = false
+const onStream = () => demo ? '' : $('stream').value.trim() // a demo's made-up chat is about something else
 
 const listener = createListener({
   length: () => +$('length').value,
@@ -35,11 +37,12 @@ const listener = createListener({
   onStart: seconds => { thinking?.abort(); panel?.started(); creature.listen(seconds); refresh() },
   onCountdown: creature.countdown,
   onMessage: ({ user, text }) => creature.hear(user, text),
-  onEnd: speakFor,
+  onEnd: messages => speakFor(messages, null, onStream()),
 })
 
 // options is for live mode: what it could speak about, best first. If none works out, it makes small talk rather than shrug.
-async function speakFor(messages, options = null) {
+// stream is what's on stream, left out when testing an old one.
+async function speakFor(messages, options = null, stream = '') {
   const mine = thinking = new AbortController(), script = hive ? null : demo, start = performance.now(), asked = seconds()
   creature.think()
   refresh()
@@ -61,9 +64,9 @@ async function speakFor(messages, options = null) {
       line = script.line
     } else if (!hive) throw new Error("Chrome's AI isn't set up")
     else if (options) {
-      found = await within(signal, chime(hive, options, lately, signal, said))
+      found = await within(signal, chime(hive, options, lately, signal, said, stream))
       line = found?.line ?? null
-    } else line = await within(signal, answer(hive, messages, signal))
+    } else line = await within(signal, answer(hive, messages, signal, '', stream))
   } catch (e) {
     problem = e.message
     if (hive && !mine.signal.aborted) { hive.destroy(); hive = null; checkAI() } // the AI may have crashed, so start it again
@@ -71,7 +74,7 @@ async function speakFor(messages, options = null) {
   if (thinking === mine) thinking = null
   if (mine.signal.aborted) return // a newer listen took over
   const shown = line ?? (options ? nextSmallTalk() : SHRUG), used = found?.option ?? options?.[0]
-  if (!script) panel?.heard({ messages: used?.messages ?? messages, given: used && given(used, said), line: shown, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
+  if (!script) panel?.heard({ messages: used?.messages ?? messages, given: given(used ?? { messages }, said, stream), line: shown, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
   say(shown)
   if (options) {
     if (used !== options[0]) brain?.spoke(asked, options[0]) // it didn't work out, so don't try it again next second
@@ -131,7 +134,7 @@ async function followChat() {
   if (!now.options.length) return creature.follow((agreeing ? now.backers : now.talkers).slice(0, CROWD))
   if (now.options[0].kind === 'chatting') { brain.spoke(checkedAt, now.options[0]); return say(nextSmallTalk()) }
   unaskedThought = true
-  await speakFor([], now.options)
+  await speakFor([], now.options, onStream())
   unaskedThought = false
 }
 setInterval(followChat, 1000)
@@ -237,8 +240,9 @@ const panel = debugging ? (await import('./debug.js')).debug(creature, () => { s
 }) : null
 
 function join(input) {
-  const channel = channelName(input)
-  if (!channel) { $('status').textContent = "That doesn't look like a Twitch channel name."; return }
+  const name = channelName(input)
+  if (!name) { $('status').textContent = "That doesn't look like a Twitch channel name."; return }
+  channel = name
   disconnect?.()
   setLive(false)
   deafen() // a shared tab was probably showing the last channel
@@ -248,6 +252,9 @@ function join(input) {
   live = false
   endDemo()
   $('channel').value = channel
+  $('stream').value = ''
+  $('streamBox').hidden = true
+  streamEdited = false
   history.replaceState(null, '', `?channel=${channel}${location.hash}`) // so the page can be bookmarked
   const says = {
     connecting: `Connecting to ${channel}…`,
@@ -258,11 +265,19 @@ function join(input) {
   disconnect = connect(channel, {
     onStatus: status => {
       $('status').textContent = says[status]
-      if (status === 'live') { live = true; refresh() }
+      if (status === 'live') { live = true; $('streamBox').hidden = false; refresh(); lookUp() }
     },
     onMessage: message => { if (!demo) receive(message) },
   })
 }
+
+// What's on stream, for the AI. What you type yourself stays until you connect again.
+async function lookUp() {
+  const asked = channel, found = await whatsOn(asked)
+  if (found && asked === channel && !streamEdited) $('stream').value = found
+}
+$('stream').oninput = () => { streamEdited = true }
+setInterval(() => { if (live) lookUp() }, 5 * 60000)
 
 $('join').onsubmit = e => { e.preventDefault(); join($('channel').value) }
 
