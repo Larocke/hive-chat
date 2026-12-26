@@ -102,7 +102,7 @@ for (const talk of TALKS) test(`picks out: ${talk.name}`, () => {
   const live = createLive()
   live.check(0, .5)
   for (const m of timed(talk)) live.hear(m, m.time)
-  const [first] = live.check(30, .5).options
+  const [first] = live.check(30, .5, talk.said).options
   assert.equal(first.kind, talk.kind)
   if (talk.people) assert.deepEqual(new Set(first.messages.map(m => m.user)), new Set(talk.people))
   for (const m of first.messages) assert.doesNotMatch(m.text, talk.never ?? /$^/)
@@ -156,4 +156,46 @@ test('before it knows the chat, a crowd shouting the same is counted together, n
   const said = run([...crowd('yes', 8, 5), { user: 'x', text: 'my soup is cold today', time: 9 }], 25)
   assert.equal(said[0].kind, 'mood')
   assert.equal(said[0].messages.length, 9)
+})
+
+// What it would speak about at 30 seconds, best first, having heard the streamer say speech.
+function hearing(speech, chat) {
+  const live = createLive()
+  live.check(0, .5)
+  chat.forEach(([user, text, to], i) => live.hear({ user, text, to }, 2 + i))
+  return live.check(30, .5, speech).options
+}
+const BACON = 'my brother ordered four plates of bacon at the diner'
+const SIDE = [['ann', 'my bike chain snapped', 'bob'], ['bob', 'did you oil it', 'ann']]
+const TOPICAL = [['v1', 'that is so much bacon'], ['v2', 'bacon for four people maybe'], ['v3', 'i could never eat bacon now']]
+test('viewers on what the streamer just said gain weight over a side conversation', () => {
+  const chat = [...TOPICAL.slice(0, 1), ...SIDE, ...TOPICAL.slice(1), ['v4', 'hi']]
+  const [first, second] = hearing(BACON, chat)
+  assert.deepEqual([...first.people], ['v1', 'v2', 'v3'])
+  assert.deepEqual([...second.people], ['ann', 'bob'])
+})
+test('a conversation being followed gives way only to more people answering the streamer', () => {
+  for (const [n, winner] of [[2, 'ann'], [3, 'v1']]) {
+    const live = createLive()
+    live.check(0, 1)
+    SIDE.forEach(([user, text, to], i) => live.hear({ user, text, to }, 2 + i))
+    live.spoke(20, live.check(20, 1).options[0])
+    ;[['ann', 'i will oil the bike', 'bob'], ...TOPICAL.slice(0, n)].forEach(([user, text, to], i) => live.hear({ user, text, to }, 22 + i))
+    assert.ok(live.check(36, 1, BACON).options[0].people.has(winner), `${n} on topic`)
+  }
+})
+test('short answers to the streamer are counted together, without unrelated messages', () => {
+  const [first] = hearing('should I fight the dragon or buy potions', [['a', 'dragon'], ['b', 'my soup is cold today'], ['c', 'potions'], ['c', 'lol'], ['d', 'potions!!']])
+  assert.equal(first.kind, 'mood')
+  assert.deepEqual(first.messages.map(m => m.text), ['dragon', 'potions', 'potions!!'])
+})
+test('one viewer on topic is marked for the AI, and kept even in a busy chat', () => {
+  const [first] = hearing(BACON, [['a', 'that bacon was a mistake'], ...Array.from('bcdefghijklm', (c, i) => [c, `${c.repeat(4)} ${c.repeat(5)} ${c.repeat(6)}`])])
+  assert.equal(first.kind, 'comment')
+  assert.deepEqual([...first.about].map(m => m.user), ['a'])
+  assert.ok(first.messages.some(m => m.user === 'a'))
+})
+test('everyday words and orders do not count as being on topic', () => {
+  const [first] = hearing('so what do you think about that game chat follow brandon', [['a', 'think about it more'], ['b', 'that game is long'], ['c', 'FOLLOW BRANDON'], ['d', 'brandon says follow him']])
+  assert.notEqual(first.heard, true)
 })

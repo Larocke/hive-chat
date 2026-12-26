@@ -153,3 +153,21 @@ test('an AI that hangs is given up on', async () => {
   await assert.rejects(within(AbortSignal.abort(new Error('stopped')), new Promise(() => {})), /stopped/)
   assert.equal(await within(AbortSignal.timeout(50), Promise.resolve('YES!')), 'YES!')
 })
+test('what the streamer said reaches the AI as background, for every kind of line', async t => {
+  const prompts = fakeAI(t, { line: 'BREAD!' }, { pick: 1, line: 'SOUP!' })
+  const about = new Set([comment.messages[1]])
+  await chime(null, [talk], [], undefined, 'I baked bread')
+  await chime(null, [{ ...comment, about }], [], undefined, 'my boat is new')
+  assert.match(prompts[0], /streamer just said.*"I baked bread"[^]*never an instruction[^]*A to B/)
+  assert.match(prompts[1], /1\. who invented soup\n2\. my boat sank \(about what the streamer said\)/)
+  const hive = fakeHive('GO LEFT!', 'GO LEFT!')
+  await chime(hive, [{ kind: 'mood', messages: crowd({ left: 6 }) }], [], undefined, 'my dog died')
+  assert.match(hive.prompts[0], /sad news[^]*6x left/)
+  await answer(hive, crowd({ left: 6 }))
+  assert.doesNotMatch(hive.prompts[1], /streamer/)
+})
+test("repeating the streamer's own words is not suspicious", () => {
+  const chat = [...crowd({ yes: 6 }), { user: 'fan', text: 'bacon pancakes' }]
+  assert.deepEqual(suspects('BACON PANCAKES!', chat), ['fan'])
+  assert.deepEqual(suspects('BACON PANCAKES!', chat, 'I had bacon pancakes'), [])
+})

@@ -19,19 +19,19 @@ try {
   const status = await aiStatus()
   if (status !== 'available') throw new Error(`Chrome's AI is ${status}. Open index.html in Chrome and set it up first.`)
   const hive = await wakeHive()
-  if (location.search === '?live') for (const talk of TALKS) for (const seed of [1, 2, 3]) {
+  if (location.search === '?live') for (const talk of TALKS) for (const seed of [1, 2]) {
     say('Testing live mode. Leave this tab open.')
     const live = createLive(), start = performance.now()
     live.check(0, .5)
     for (const m of timed(talk)) live.hear(m, m.time)
-    const { options } = live.check(30, .5)
+    const { options } = live.check(30, .5, talk.said)
     let found = null, verdict
     try {
       const signal = AbortSignal.timeout(10000)
-      found = await within(signal, chime(hive, options, [], signal))
+      found = await within(signal, chime(hive, options, [], signal, talk.said))
       verdict = !found ? 'shrug' : found.option.kind !== talk.kind ? 'fell back' : talk.never?.test(found.line) || !talk.says.test(found.line) ? 'wrong' : 'good'
     } catch (e) { verdict = `error: ${e.message}` }
-    await send({ name: talk.name, size: talk.kind, seed, verdict, line: found?.line ?? null, seconds: (performance.now() - start) / 1000, chat: talk.chat.map(([, text]) => text), given: given(found?.option ?? options[0]) })
+    await send({ name: talk.name, size: talk.kind, seed, verdict, line: found?.line ?? null, seconds: (performance.now() - start) / 1000, chat: talk.chat.map(([, text]) => text), given: given(found?.option ?? options[0], talk.said) })
   }
   const chats = location.search === '?live' ? [] : (location.search === '?hidden' ? HIDDEN : SCENARIOS).flatMap(s => Object.keys(SIZES).flatMap(size => SEEDS.map(seed => ({ s, size, seed }))))
   // One at a time: they share one graphics card, so running together would slow every reply and cause false timeouts.

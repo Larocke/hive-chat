@@ -46,8 +46,9 @@ const usable = text => { const words = wordsIn(text); return words.length <= 40 
 const overlap = (a, b) => [...a].filter(x => b.has(x)).length
 
 // Groups of people talking with each other, the liveliest first: by replies and @names, or by a word few others use.
-// common(word) tells whether everyone in this chat says it.
-function conversations(messages, common) {
+// common(word) tells whether everyone in this chat says it. about: the messages on what the streamer just said, whose writers
+// count double and as one group, since they are all answering the streamer.
+function conversations(messages, common, about, spoken) {
   const users = new Set(messages.map(m => m.user)), groups = []
   const join = (people, words, weight, needed) => {
     const known = groups.filter(g => overlap(g.people, people) >= (g.replies ? Math.min(needed, 1) : needed))
@@ -56,13 +57,16 @@ function conversations(messages, common) {
     for (const other of known.slice(1)) { // these people connect two groups
       groups.splice(groups.indexOf(other), 1)
       other.people.forEach(p => group.people.add(p)); other.words.forEach(w => group.words.add(w))
-      group.weight += other.weight; group.replies ||= other.replies
+      group.weight += other.weight; group.replies ||= other.replies; group.heard ||= other.heard
     }
     people.forEach(p => group.people.add(p)); words.forEach(w => group.words.add(w))
     group.weight += weight
     return group
   }
   for (const { user, to } of messages) if (to && to !== user && users.has(to)) join(new Set([user, to]), [], 2, 1).replies = true
+
+  const answering = new Set([...about].map(m => m.user))
+  if (answering.size >= 2) join(answering, spoken, answering.size * 2, 2).heard = true
 
   const sayers = new Map(), pasted = new Set()
   for (const { user, text } of messages) {
@@ -83,27 +87,36 @@ export function createLive() {
   const alike = (a, b) => !!a && !!b && (overlap(a.people, b.people) >= 2 || overlap(a.words, b.words) > 0)
 
   // What there is to speak about besides agreement, best first.
-  function pickFrom(time) {
+  // speech is what the streamer just said, if known.
+  function pickFrom(time, speech) {
     const recent = heard.filter(m => m.time > time - RECENT), before = heard.filter(m => m.time <= time - RECENT)
     const usual = count(before.flatMap(m => m.backs)), people = new Set(recent.map(m => m.user)).size
     const common = word => before.length >= 20 && usual.get(word) / before.length > .03 && !topic?.words.has(word)
     const honest = recent.filter(m => !ORDER.test(m.text))
-    const talks = conversations(honest, common).map(({ people, words }) => ({ kind: 'talk', people, words, messages: honest.filter(m => people.has(m.user) && usable(m.text)).slice(-SHOWN) }))
+    const full = m => wordsIn(m.text).length >= 3, mostlyShort = list => list.filter(m => !full(m)).length > list.length / 2 // short answers are counted together instead
+    const spoken = new Set([...topics(speech)].filter(w => !EVERYDAY.has(w) && !common(w)))
+    const about = new Set(honest.filter(m => !m.used && usable(m.text) && [...topics(readEmotes(m.text).words)].some(w => spoken.has(w))))
+    const talks = conversations(honest, common, about, [...spoken]).map(({ people, words, heard, replies }) => {
+      if (heard && !replies && mostlyShort([...about])) return { kind: 'mood', people, words, heard, messages: [...about] }
+      return { kind: 'talk', people, words, heard, messages: honest.filter(m => people.has(m.user) && usable(m.text)).slice(-SHOWN) }
+    })
       .filter(t => t.messages.some(m => !m.used) && new Set(t.messages.map(m => m.user)).size >= 2)
     const old = talks.filter(t => alike(t, rested) && time < rested.until), open = talks.filter(t => !old.includes(t))
     const now = open.find(t => alike(t, topic))
     if (now) open.splice(open.indexOf(now), 1)
+    if (now && open[0]?.heard && open[0].people.size > now.people.size) open.unshift(open.shift(), now) // more people are answering the streamer
+    else if (now) open.unshift(now)
 
     const latest = [...new Map(honest.filter(m => !m.used && usable(m.text) && !isGrief(m.text)).map(m => [m.user, m])).values()]
-    const full = m => wordsIn(m.text).length >= 3, votes = latest.filter(m => !full(m)).length > latest.length / 2 // short answers: count them together instead
+    const votes = mostlyShort(latest)
     let comments = [...new Map(latest.map(m => [m.text.toLowerCase(), m])).values()]
     if (comments.some(m => m.user !== featured)) comments = comments.filter(m => m.user !== featured)
-    comments = [...comments.filter(m => !full(m)), ...comments.filter(full)].slice(-CHOICES) // newest last, proper sentences kept first
+    comments = comments.toSorted((a, b) => about.has(a) - about.has(b) || full(a) - full(b)).slice(-CHOICES) // the best last: on the streamer's topic, then proper sentences, then the newest
     const left = recent.filter(m => !m.used && !isGrief(m.text)), mood = left.length && { kind: 'mood', messages: left }
     return {
       people,
-      options: [now, open[0], votes && mood, comments.length && { kind: 'comment', messages: comments }, old[0], !votes && mood].filter(Boolean),
-      talking: now ?? open[0],
+      options: [open[0], open[1], votes && mood, comments.length && { kind: 'comment', messages: comments, about }, old[0], !votes && mood].filter(Boolean),
+      talking: open[0],
     }
   }
 
@@ -123,7 +136,8 @@ export function createLive() {
       if (topic.lines >= LINES) { rested = { ...topic, until: time + REST }; topic = null }
     },
     // Call about once a second. options is empty until it's time to speak, then holds what to speak about, best first.
-    check(time, level) {
+    // speech is what the streamer just said: people talking about that get more weight.
+    check(time, level, speech = '') {
       started ??= time
       heard = heard.filter(m => m.time > time - MEMORY)
       const { bar, gap, quiet } = settings(level), from = Math.max(time - WINDOW, answered), warming = time - started < WARMUP
@@ -139,7 +153,7 @@ export function createLive() {
       const agreed = !warming && !repeat && backers.length >= fewest && score >= bar
       since = agreed ? since ?? time : null
 
-      const { options: others, talking } = pickFrom(time), rest = time - Math.max(spoke, started)
+      const { options: others, talking } = pickFrom(time, speech), rest = time - Math.max(spoke, started)
       let options = []
       if (agreed && time - since >= SETTLE && time - answered >= gap && time - spoke >= BUBBLE) options = [{ kind: 'agree', idea, messages: recent }, ...others]
       else if (!agreed && time - spoke >= gap && time - started >= FIRST) options = others

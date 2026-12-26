@@ -1,6 +1,7 @@
 import { cleanLook, CROWD, EXTRAS, PALETTES, SPECIES } from './characters.js'
 import { createCreature, MOVES } from './creature.js'
 import { DEMOS, DEMO_SECONDS } from './demos.js'
+import { canHear, createEars } from './ears.js'
 import { isSafe } from './filter.js'
 import { aiStatus, answer, chime, given, wakeHive, within } from './hive.js'
 import { createListener } from './listener.js'
@@ -42,7 +43,17 @@ async function speakFor(messages, options = null) {
   const mine = thinking = new AbortController(), script = hive ? null : demo, start = performance.now(), asked = seconds()
   creature.think()
   refresh()
-  let line = null, problem = '', found = null
+  let line = null, problem = '', found = null, said = ''
+  if (options && hive && ears.on) {
+    said = await ears.words(mine.signal)
+    if (!isSafe(said)) said = ''
+    if (mine.signal.aborted) { if (thinking === mine) thinking = null; return }
+    if (said) {
+      $('heard').textContent = `Last heard: “${said}”`
+      const better = brain?.check(seconds(), chatty(), said).options // now that it knows the topic, choose again
+      if (better?.length) options = better
+    }
+  }
   const signal = AbortSignal.any([mine.signal, AbortSignal.timeout(PATIENCE)])
   try {
     if (script) {
@@ -50,7 +61,7 @@ async function speakFor(messages, options = null) {
       line = script.line
     } else if (!hive) throw new Error("Chrome's AI isn't set up")
     else if (options) {
-      found = await within(signal, chime(hive, options, lately, signal))
+      found = await within(signal, chime(hive, options, lately, signal, said))
       line = found?.line ?? null
     } else line = await within(signal, answer(hive, messages, signal))
   } catch (e) {
@@ -60,7 +71,7 @@ async function speakFor(messages, options = null) {
   if (thinking === mine) thinking = null
   if (mine.signal.aborted) return // a newer listen took over
   const shown = line ?? (options ? nextSmallTalk() : SHRUG), used = found?.option ?? options?.[0]
-  if (!script) panel?.heard({ messages: used?.messages ?? messages, given: used && given(used), line: shown, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
+  if (!script) panel?.heard({ messages: used?.messages ?? messages, given: used && given(used, said), line: shown, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
   say(shown)
   if (options) {
     if (used !== options[0]) brain?.spoke(asked, options[0]) // it didn't work out, so don't try it again next second
@@ -78,9 +89,31 @@ const nextSmallTalk = () => SMALL_TALK[smallTalk++ % SMALL_TALK.length]
 const seconds = () => performance.now() / 1000, chatty = () => +$('chatty').value
 function say(line) { quietUntil = seconds() + creature.speak(line) + .3 }
 
+// Hearing the streamer. Optional: live mode works the same way without it, just with less to go on.
+const HEARING = { mic: 'Hearing your microphone.', tab: 'Hearing the shared tab.' }
+const ears = createEars(() => heardStatus('The sharing stopped, so it no longer hears the streamer.'))
+function heardStatus(text) {
+  $('hearing').textContent = text
+  $('heard').textContent = ''
+  $('deaf').hidden = !ears.on
+}
+async function hearFrom(source) {
+  try {
+    if (await ears.start(source)) heardStatus(HEARING[source])
+    else if (!ears.on) heardStatus('That had no sound. Choose a tab, and turn on “Also share tab audio”.')
+  } catch (e) { heardStatus(e.name === 'NotAllowedError' ? 'Not hearing the streamer, because sharing was cancelled or blocked.' : `Couldn't listen: ${e.message}`) }
+}
+function deafen() { if (ears.on) { ears.stop(); heardStatus('Not hearing the streamer.') } }
+$('hearMic').onclick = () => hearFrom('mic')
+$('hearTab').onclick = () => hearFrom('tab')
+$('deaf').onclick = deafen
+canHear().then(can => { if (!can) { $('hearMic').disabled = $('hearTab').disabled = true; heardStatus("This browser's AI can't listen to sound.") } })
+setInterval(() => { if (!brain) ears.reset() }, 1000) // nothing is kept while live mode is off
+
 function setLive(on) {
   if (on === !!brain) return
   brain = on ? createLive() : null
+  ears.reset()
   lately = []
   if (unaskedThought) thinking?.abort()
   if (!on && !demo && !listener.mode) creature.idle() // also takes down a line a mod didn't like
@@ -208,6 +241,7 @@ function join(input) {
   if (!channel) { $('status').textContent = "That doesn't look like a Twitch channel name."; return }
   disconnect?.()
   setLive(false)
+  deafen() // a shared tab was probably showing the last channel
   listener.cancel()
   thinking?.abort()
   creature.idle()

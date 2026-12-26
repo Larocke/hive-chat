@@ -52,6 +52,10 @@
   #sliders input { grid-column: 1 / -1 }
   #liveBox { grid-template-columns: auto auto 1fr auto auto; align-items: center; gap: .5rem .75rem; padding: .75rem 1rem; border: 2px solid var(--ink); border-radius: 12px; background: #fff }
   #liveBox p, #meter { grid-column: 1 / -1 }
+  #hear { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; border-top: 1px solid var(--line); padding-top: .75rem }
+  #hear p { flex: 1 0 100%; overflow-wrap: anywhere }
+  #heard { max-height: 4.5em; overflow: auto }
+  #heard:empty { display: none }
   #live { min-width: 5rem }
   #live[aria-checked=true] { background: var(--ink); color: #fff }
   #meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden }
@@ -144,6 +148,12 @@
     <p id="liveStatus"></p>
     <div id="meter" hidden><i></i></div>
     <p id="chattyText" class="soft"></p>
+    <div id="hear" role="group" aria-label="Hear the streamer">
+      <b>Hear the streamer</b>
+      <button id="hearMic">My microphone</button><button id="hearTab">A browser tab</button><button id="deaf" hidden>Stop hearing</button>
+      <p id="hearing" class="soft" role="status">Optional. It helps live mode understand what chat is reacting to.</p>
+      <p id="heard" class="soft"></p>
+    </div>
   </section>
 </div>
 <div id="tabs">
@@ -190,7 +200,7 @@
     <p class="soft">Your choice is remembered in this browser, and shown in OBS too.</p>
   </div>
 </div>
-<footer>Chat is read only while connected and never saved, and the AI runs on your computer. The page also loads a font from Google. Not affiliated with Twitch.</footer>
+<footer>Chat is read only while connected and never saved, and the AI runs on your computer. If you let it hear the streamer, that sound stays on your computer too, and only the last 25 seconds are kept. The page also loads a font from Google. Not affiliated with Twitch.</footer>
 </main>
 <script type="module" src="app.js"></script>
 </html>
