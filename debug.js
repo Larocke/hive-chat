@@ -4,8 +4,8 @@ import { SAMPLES } from './samples.js'
 import { addTab, openTab } from './tabs.js'
 import { createVod } from './vod.js'
 
-// test(messages) has the monster answer messages right away, without a listen.
-export function debug(creature, stopListening, receive, test) {
+// test(messages) has the monster answer messages right away, without a listen. raid(raid) is a raid arriving.
+export function debug(creature, stopListening, receive, test, raid) {
   const wait = s => new Promise(r => setTimeout(r, s * 1000))
   const button = (textContent, onclick, className = '') => el('button', { textContent, onclick, className })
   const line = el('input', { value: 'GO INSIDE THE CAVE!', maxLength: 70, ariaLabel: 'Line to speak', className: 'grow' })
@@ -21,6 +21,13 @@ export function debug(creature, stopListening, receive, test) {
     test(messages)
   })
 
+  // A made-up raid, whose raiders paste their message for 20 seconds.
+  const raidBy = async (name, viewers) => {
+    const id = next++, fans = Math.min(viewers, 40)
+    raid({ login: `raider${id}`, name, viewers })
+    for (let i = 0; i < fans; i++) { await wait(20 / fans); say(`fan${i}_${id}`, `${name} RAID!!`) }
+  }
+
   const pick = el('select')
   pick.append(...SAMPLES.map(s => new Option(`${s.name} (want: ${s.want})`)))
   const feed = el('pre', { textContent: 'Nothing yet.' }), recent = []
@@ -35,6 +42,13 @@ export function debug(creature, stopListening, receive, test) {
         button('Send 100 at once', () => { for (let i = 0; i < 100; i++) say(`f${next++}`, 'KEKW') }))),
     el('section', {}, el('h2', { textContent: 'Type !hive in chat' }),
       el('div', { className: 'row' }, button('As a mod', () => say('some_mod', '!hive', true)), button('As a viewer', () => say('some_viewer', '!hive')))),
+    el('section', {}, el('h2', { textContent: 'Get raided' }),
+      el('p', { className: 'soft', textContent: 'Turn live mode on first.' }),
+      el('div', { className: 'row' },
+        button('By 8', () => raidBy('CozyCass', 8)),
+        button('By 4,200', () => raidBy('BigBen', 4200)),
+        button('By an unsafe name', () => raidBy('call5551234567', 30)),
+        button('By two at once', () => { raidBy('NovaPlays', 240); raidBy('CozyCass', 35) }))),
     el('section', {}, el('h2', { textContent: 'Move the monster' }),
       el('div', { className: 'row' },
         button('Idle', () => { reset(); creature.idle() }),

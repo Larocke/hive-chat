@@ -20,6 +20,8 @@ The streamer and mods can also type `!hive` in chat to start a listen of the sam
 
 Switch on **Live mode** and nobody has to press anything. The character follows chat, and speaks up every so often: for everyone when chat agrees, for a few people having a conversation, or for one good comment when everyone is saying something different. It grows an eye for each person it's following. The slider goes from quiet to chatty, about every 75 to every 15 seconds, and your own listens still take over. Mods can type `!hive off` to stop it, which also takes down whatever it's saying.
 
+Live mode also welcomes raids by name, like "NOVAPLAYS BROUGHT 240 FRIENDS! WELCOME IN!"
+
 In the **Character** tab, swap the monster for a robot, which lights a bulb for each viewer, or a beehive, which sends out a bee for each one. Pick a color, and a hat, headset or bow. OBS shows the same character.
 
 ## How it works
@@ -34,6 +36,7 @@ Twitch chat → filter → one vote per person → Chrome's AI → check the rep
 - **Losing ideas are left out.** Anything with less than two thirds of the top idea's support never reaches the AI. Close votes keep both sides.
 - **Listening can allow for stream delay.** Viewers see the stream late, so answers can arrive after you let go of the button. **Extra time after letting go** keeps listening for up to 15 more seconds. It starts switched off.
 - **Live mode counts, then asks.** An idea far more people share than usual comes first. Next are conversations, found by replies, @names and unusual words that a few people share. It stays with one for up to three lines. Otherwise the AI picks the most interesting comment. It only runs when it's time to speak, so it isn't busy while you play. If a line is unsafe or was just said, it tries the next best thing, then small talk.
+- **Raids don't confuse it.** The welcome is prewritten, so the name and number are always right. An unsafe name is left out, and the same raider gets one welcome every 10 minutes. Live mode then waits 30 seconds, so the raiders' pasted message isn't mistaken for chat's opinion. The AI knows about the raid for 5 minutes.
 - **It shrugs when it has nothing to say.** If chat is silent, the AI fails or the reply is blocked, the monster says "…HUH?" instead of getting stuck.
 
 - **It knows what's on stream.** The AI gets the channel's category and title, so "he's stuck on the boss" makes sense. They come from [DecAPI](https://docs.decapi.me), since Twitch only gives them to logged-in apps. If that's down, or the title is no help, type your own under **What's on stream**.
@@ -85,9 +88,10 @@ It invents dozens of messy chats whose right answer is known, from a dozen messa
 | File | Job |
 |---|---|
 | `app.js` | Connects everything |
-| `twitch.js` | Reads chat and reconnects, and looks up what's on stream |
+| `twitch.js` | Reads chat and raids, reconnects, and looks up what's on stream |
 | `listener.js` | Decides when to listen and which messages count |
 | `live.js` | Decides when live mode speaks, and about what |
+| `raids.js` | Decides when to welcome a raid, and with what line |
 | `ears.js` | Hears the streamer and has the AI write it down |
 | `filter.js` | Blocks unsafe messages and replies |
 | `emotes.js` | Turns emotes into moods |

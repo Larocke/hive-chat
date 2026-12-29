@@ -36,8 +36,16 @@ export function parseMessage(raw) {
   return text ? { user: m[2], text, to, mod: /(?:^|[;,=])(broadcaster|moderator|lead_moderator)\//.test(m[1] ?? '') } : null
 }
 
+// One raw chat line -> { login, name, viewers }, or null if nobody is raiding this channel. In a shared chat,
+// raids on the other channels arrive as "sharedchatnotice", so they don't match.
+export function parseRaid(raw) {
+  const tags = raw.match(/^@(\S+) :tmi\.twitch\.tv USERNOTICE #/)?.[1].split(';').map(t => t.split('='))
+  const { 'msg-id': id, 'msg-param-login': login, 'msg-param-displayName': name, 'msg-param-viewerCount': viewers } = Object.fromEntries(tags ?? [])
+  return id === 'raid' && login ? { login, name: name?.replaceAll('\\s', ' ').trim() || login, viewers: Math.max(0, parseInt(viewers, 10) || 0) } : null
+}
+
 // onStatus gets 'connecting', 'live', 'missing' (no such channel) or 'reconnecting'. Returns a function that disconnects.
-export function connect(channel, { onMessage, onStatus }) {
+export function connect(channel, { onMessage, onRaid, onStatus }) {
   let ws, timers = [], failures = 0, stopped = false
 
   function open() {
@@ -74,8 +82,9 @@ export function connect(channel, { onMessage, onStatus }) {
           failures = 0
           onStatus('live')
         } else {
-          const message = parseMessage(raw)
+          const message = parseMessage(raw), raid = parseRaid(raw)
           if (message) onMessage(message)
+          if (raid) onRaid(raid)
         }
       }
     }

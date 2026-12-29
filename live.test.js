@@ -199,3 +199,29 @@ test('everyday words and orders do not count as being on topic', () => {
   const [first] = hearing('so what do you think about that game chat follow brandon', [['a', 'think about it more'], ['b', 'that game is long'], ['c', 'FOLLOW BRANDON'], ['d', 'brandon says follow him']])
   assert.notEqual(first.heard, true)
 })
+
+test('what raiders paste is never spoken about, but what chat says next is', () => {
+  const live = createLive(), raid = crowd('NovaPlays RAID', 25, 101, 28), said = []
+  const chat = [...chatter(0, 100), ...raid, ...crowd('go left', 15, 150)].toSorted((a, b) => a.time - b.time)
+  for (let time = 0, i = 0; time < 175; time++) {
+    while (chat[i]?.time <= time) live.hear(chat[i], chat[i++].time)
+    if (time >= 100 && time < 130) live.ignore(time)
+    const now = live.check(time, 1)
+    if (time < 100 || !now.options.length) continue
+    said.push(now.options[0])
+    live.spoke(time, now.options[0])
+  }
+  assert.ok(said.every(s => !s.messages.some(m => /raid/i.test(m.text) && m.time <= 129)))
+  assert.ok(said.some(s => s.idea === 'go left'))
+})
+test('newcomers are the people first heard since then, once each', () => {
+  const live = createLive()
+  for (const [user, text, time] of [['a', 'hi', 5], ['b', 'RAID', 11], ['a', 'welcome', 12], ['b', 'hello all', 13], ['c', 'RAID', 14]]) live.hear({ user, text }, time)
+  assert.deepEqual(live.newcomers(10), [{ user: 'b', text: 'hello all' }, { user: 'c', text: 'RAID' }])
+})
+test('sad news is remembered for a minute', () => {
+  const live = createLive()
+  live.hear({ user: 'a', text: 'my dog passed away' }, 10)
+  assert.equal(live.grieving(60), true)
+  assert.equal(live.grieving(71), false)
+})

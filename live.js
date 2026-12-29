@@ -83,13 +83,14 @@ function conversations(messages, common, about, spoken) {
 
 export function createLive() {
   let heard = [], started = null, spoke = -Infinity, answered = -Infinity, said = '', since = null
+  let ignored = -Infinity // messages up to here are only part of what's normal
   let topic = null, rested = null, featured = '' // the conversation being followed, the one just left, and whose comment was last picked
   const alike = (a, b) => !!a && !!b && (overlap(a.people, b.people) >= 2 || overlap(a.words, b.words) > 0)
 
   // What there is to speak about besides agreement, best first.
   // speech is what the streamer just said, if known.
   function pickFrom(time, speech) {
-    const recent = heard.filter(m => m.time > time - RECENT), before = heard.filter(m => m.time <= time - RECENT)
+    const from = Math.max(time - RECENT, ignored), recent = heard.filter(m => m.time > from), before = heard.filter(m => m.time <= from)
     const usual = count(before.flatMap(m => m.backs)), people = new Set(recent.map(m => m.user)).size
     const common = word => before.length >= 20 && usual.get(word) / before.length > .03 && !topic?.words.has(word)
     const honest = recent.filter(m => !ORDER.test(m.text))
@@ -135,12 +136,21 @@ export function createLive() {
       topic = { ...option, lines: alike(option, topic) ? topic.lines + 1 : 1 }
       if (topic.lines >= LINES) { rested = { ...topic, until: time + REST }; topic = null }
     },
+    // While raiders pour in: what they paste is not chat's opinion, so don't speak about anything typed so far.
+    ignore(time) { ignored = time },
+    // The latest message of each person first heard after this time.
+    // shortcut: a regular who was silent for five minutes counts as new too; keep all names if that ever matters.
+    newcomers(time) {
+      const known = new Set(heard.filter(m => m.time < time).map(m => m.user))
+      return [...new Map(heard.filter(m => !known.has(m.user)).map(({ user, text }) => [user, { user, text }])).values()]
+    },
+    grieving: time => heard.some(m => m.time > time - RECENT && isGrief(m.text)),
     // Call about once a second. options is empty until it's time to speak, then holds what to speak about, best first.
     // speech is what the streamer just said: people talking about that get more weight.
     check(time, level, speech = '') {
       started ??= time
       heard = heard.filter(m => m.time > time - MEMORY)
-      const { bar, gap, quiet } = settings(level), from = Math.max(time - WINDOW, answered), warming = time - started < WARMUP
+      const { bar, gap, quiet } = settings(level), from = Math.max(time - WINDOW, answered, ignored), warming = time - started < WARMUP
       const recent = heard.filter(m => m.time > from), before = heard.filter(m => m.time <= from)
       const votes = [...new Map(recent.map(m => [m.user, m])).values()], usual = count(before.flatMap(m => m.backs))
       let idea = '', score = 0

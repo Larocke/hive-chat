@@ -7,6 +7,7 @@ import { aiStatus, answer, chime, given, wakeHive, within } from './hive.js'
 import { createListener } from './listener.js'
 import { createLive, settings } from './live.js'
 import { connectOBS, EVENT } from './obs.js'
+import { createRaids, welcome } from './raids.js'
 import { startTabs } from './tabs.js'
 import { channelName, connect, whatsOn } from './twitch.js'
 
@@ -28,8 +29,9 @@ function act(move, ...args) {
 const creature = Object.fromEntries(MOVES.map(move => [move, (...args) => act(move, ...args)]))
 const SHRUG = '…HUH?', PATIENCE = 10000
 let hive, aiState = 'checking', live = false, thinking, disconnect, demo = null, demosPlayed = 0
-let channel = '', streamEdited = false
-const onStream = () => demo ? '' : $('stream').value.trim() // a demo's made-up chat is about something else
+let channel = '', streamEdited = false, raids = createRaids()
+// What the AI is told is going on. A demo's made-up chat is about something else.
+const onStream = () => demo ? '' : [$('stream').value.trim(), raids.news(seconds())].filter(Boolean).join('. ')
 
 const listener = createListener({
   length: () => +$('length').value,
@@ -116,6 +118,7 @@ setInterval(() => { if (!brain) ears.reset() }, 1000) // nothing is kept while l
 function setLive(on) {
   if (on === !!brain) return
   brain = on ? createLive() : null
+  if (!on) raids.drop()
   ears.reset()
   lately = []
   if (unaskedThought) thinking?.abort()
@@ -127,10 +130,20 @@ function setLive(on) {
 async function followChat() {
   if (!brain) return
   checkedAt = seconds()
+  const since = raids.settling(checkedAt)
+  if (since !== null) brain.ignore(checkedAt)
   const now = brain.check(checkedAt, chatty()), agreeing = now.backers.length >= 3 && !now.warming && now.strength >= .5
   $('meter').firstElementChild.style.width = `${now.strength * 100}%`
-  $('liveStatus').textContent = agreeing ? `${now.backers.length} of ${now.people} people agree: ${now.label}` : now.talkers.length ? `${now.talkers.length} people are talking to each other.` : 'Following chat.'
+  $('liveStatus').textContent = agreeing ? `${now.backers.length} of ${now.people} people agree: ${now.label}` : since !== null ? 'Raiders are settling in, so it waits before speaking again.' : now.talkers.length ? `${now.talkers.length} people are talking to each other.` : 'Following chat.'
   if (demo || listener.mode || thinking || checkedAt < quietUntil) return // busy with something else
+  const raid = raids.next(checkedAt)
+  if (raid) {
+    const line = welcome(raid, brain.grieving(checkedAt))
+    brain.spoke(checkedAt)
+    $('said').replaceChildren('Raid: ', Object.assign(document.createElement('b'), { textContent: line }))
+    return say(line)
+  }
+  if (since !== null) return creature.follow(brain.newcomers(since).slice(-CROWD))
   if (!now.options.length) return creature.follow((agreeing ? now.backers : now.talkers).slice(0, CROWD))
   if (now.options[0].kind === 'chatting') { brain.spoke(checkedAt, now.options[0]); return say(nextSmallTalk()) }
   unaskedThought = true
@@ -149,6 +162,11 @@ function receive(message) {
     if (seconds() - checkedAt > 1) followChat() // messages keep arriving on time when timers don't
   }
   if (safe && (hive || demo || debugging)) listener.hear(message)
+}
+
+function receiveRaid(raid) {
+  raids.arrived(raid, seconds(), !!brain)
+  followChat() // now, as timers are slow while the page is hidden
 }
 
 function refresh() {
@@ -237,12 +255,13 @@ const panel = debugging ? (await import('./debug.js')).debug(creature, () => { s
   thinking?.abort()
   endDemo()
   speakFor(messages)
-}) : null
+}, receiveRaid) : null
 
 function join(input) {
   const name = channelName(input)
   if (!name) { $('status').textContent = "That doesn't look like a Twitch channel name."; return }
   channel = name
+  raids = createRaids()
   disconnect?.()
   setLive(false)
   deafen() // a shared tab was probably showing the last channel
@@ -268,6 +287,7 @@ function join(input) {
       if (status === 'live') { live = true; $('streamBox').hidden = false; refresh(); lookUp() }
     },
     onMessage: message => { if (!demo) receive(message) },
+    onRaid: receiveRaid,
   })
 }
 
