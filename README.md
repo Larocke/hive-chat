@@ -31,7 +31,7 @@ Twitch chat → filter → one vote per person → Chrome's AI → check the rep
 - **It costs nothing to run.** The AI is the one built into Chrome, so there's no server, API key or bill. Everything is static files with no dependencies.
 - **Everyone gets one vote.** Only each person's latest message counts, so one spammer can't steer it.
 - **Emotes become a mood.** The AI gets "Mood: laughing" instead of a wall of KEKWs, which it used to read out loud.
-- **Losing ideas are left out.** Anything with less than half the support of the top idea never reaches the AI. Close votes keep both sides.
+- **Losing ideas are left out.** Anything with less than two thirds of the top idea's support never reaches the AI. Close votes keep both sides.
 - **Listening can allow for stream delay.** Viewers see the stream late, so answers can arrive after you let go of the button. **Extra time after letting go** keeps listening for up to 15 more seconds. It starts switched off.
 - **Live mode counts, then asks.** An idea far more people share than usual comes first. Next are conversations, found by replies, @names and unusual words that a few people share. It stays with one for up to three lines. Otherwise the AI picks the most interesting comment. It only runs when it's time to speak, so it isn't busy while you play. If a line is unsafe or was just said, it tries the next best thing, then small talk.
 - **It shrugs when it has nothing to say.** If chat is silent, the AI fails or the reply is blocked, the monster says "…HUH?" instead of getting stuck.

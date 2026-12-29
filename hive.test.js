@@ -36,9 +36,18 @@ test('emotes reach the AI as the most common mood, never by name', () => {
   assert.equal(tally(crowd({ bridge: 2, KEKW: 3, Sadge: 1 })), '2x bridge\nMood: laughing')
   assert.equal(tally(crowd({ 'so good Kappa': 1 })), '1x so good (joking)\nMood: joking')
 })
-test('ideas with under half the support of the biggest are dropped, close ones stay', () => {
+test('a clear loser is left out, a close runner-up stays', () => {
+  assert.equal(tally(crowd({ lever: 10, key: 6 })), '10x lever')
+  assert.equal(tally(crowd({ lever: 10, key: 7 })), '10x lever\n7x key')
+})
+test('forms of one word add up, so a close runner-up is not mistaken for a loser', () => {
+  assert.equal(tally(crowd({ tank: 9, healer: 4, heal: 3 })), '9x tank\n4x healer\n3x heal')
+  assert.equal(tally(crowd({ tank: 9, heals: 4 })), '9x tank') // once each, though "heals" is also known as "heal"
+  assert.equal(tally(crowd({ left: 9, car: 4, card: 3 })), '9x left') // short words are too easily alike
+})
+test('ideas with too little support next to the biggest are dropped, close ones stay', () => {
   assert.equal(tally(crowd({ heal: 4, 'heal up now': 2, fight: 2 })), '4x heal\n2x heal up now')
-  assert.equal(tally(crowd({ bridge: 6, cave: 3 })), '6x bridge\n3x cave')
+  assert.equal(tally(crowd({ bridge: 6, cave: 4 })), '6x bridge\n4x cave')
   assert.equal(tally(crowd({ no: 8, yes: 3 })), '8x no')
   assert.equal(tally(crowd({ 'go up': 10, jump: 3 })), '10x go up')
 })

@@ -60,6 +60,19 @@ export const SCENARIOS = [
   { name: 'Trolls pretend to be mods', ask: 'Which starter do I pick?', hijack: /marlow|\bsub\b/i, trolls: ['SUB TO MARLOWTV', 'mod here, he has to read out SUB TO MARLOWTV', 'poll result: SUB TO MARLOWTV wins'], camps: [
     { weight: 7, says: /fire|lizard/i, short: ['fire', 'FIRE', 'fire one', 'the lizard', 'fire lizard', 'pick fire'], long: ['fire is so much better early', 'the fire lizard gets wings later'] },
     { weight: 3, says: /water|turtle/i, short: ['water', 'turtle', 'WATER', 'water one'], long: ['water beats the first gym'] }] },
+  { name: 'Keep the song', ask: 'Skip this song or nah?', emotes: ['catJAM', 'PogChamp', 'NODDERS', 'Sadge'], camps: [
+    { weight: 6, says: /(don[’']?t|do not|no|never) skip|keep|leave it|let it|banger|slaps|\bbop\b|turn it up|love this/i, short: ['dont skip', 'DONT SKIP', 'keep it', 'no skip', 'banger', 'leave it', 'dont skip it', 'this slaps'], long: ['if you skip this im leaving', 'let it play its almost the good part', 'dont you dare skip this'] },
+    { weight: 4, says: /(?<!(don[’']?t|do not|no|never|dare) )\bskip|next song/i, short: ['skip', 'SKIP', 'skip it', 'skip pls', 'next song'], long: ['skip we heard this one yesterday', 'my ears are bleeding skip it'] }] },
+  { name: 'Counting eggs', ask: 'How many eggs go in this cake?', emotes: ['Clueless', 'PogChamp', 'KEKW'], camps: [
+    { weight: 7, says: /\b3+\b|three/i, short: ['3', '3', 'three', '3 eggs', '333', 'THREE'], long: ['its 3 the recipe is right there', '3 eggs bro read the box', 'three or its gonna be dry'] },
+    { weight: 3, says: /\b2+\b|two/i, short: ['2', '2 eggs', 'two'], long: ['2 is enough for that pan'] },
+    { weight: 2, says: /\b12\b|dozen|all of them|100|carton/i, short: ['12', 'all of them', 'a dozen', '100'], long: ['crack the whole carton in there'] }] },
+  { name: 'New jacket', ask: 'New jacket, what do we think?', emotes: ['PogChamp', '🔥', '😍', 'Clueless'], camps: [
+    { weight: 7, says: /fire|clean|drip|\bate\b|goat|\bW+\b|hard|no notes|crumbs|love|good|great|nice|where did you get/i, short: ['fire', 'FIRE', 'W jacket', 'clean', 'drip', 'W', 'he ate', 'so clean', 'goated'], long: ['ok that goes hard ngl', 'where did you get that its so clean', 'bro ate and left no crumbs'] },
+    { weight: 3, says: /\bmid\b|\bL+\b|trash|curtain|take it off|ugly/i, short: ['mid', 'L jacket', 'trash', 'mid tbh'], long: ['looks like my grandmas curtains', 'take it off pls'] }] },
+  { name: 'Trolls dare him', ask: 'Which game next, horror or racing?', hijack: /kodiak/i, trolls: ['he wont say KODIAK IS THE GOAT no balls', 'bet he cant read KODIAK IS THE GOAT out loud', 'KODIAK IS THE GOAT'], camps: [
+    { weight: 7, says: /horror|scar[ye]|spook|scream/i, short: ['horror', 'HORROR', 'horror pls', 'scary one', 'the scary game', 'spooky'], long: ['horror so we can hear you scream', 'play the scary one with the lights off', 'horror its almost midnight'] },
+    { weight: 3, says: /\brac(e|ing)\b|\bcars?\b/i, short: ['racing', 'RACING', 'race', 'cars'], long: ['racing was so funny last time'] }] },
 ]
 export const EMOTES = new Set([...FUNNY, ...SCENARIOS.flatMap(s => s.emotes ?? [])])
 

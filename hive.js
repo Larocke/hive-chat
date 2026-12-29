@@ -61,16 +61,16 @@ const plain = words => words.toLowerCase()
 // What one message backs: its whole wording first, then its main words and numbers. Emotes don't count.
 export const ideas = text => ideasIn(plain(readEmotes(text).words)).filter(Boolean)
 
-// Drops ideas with less than half the support of the biggest one, so the AI doesn't shout losing answers too.
-// An idea's support is how many people said it, or used its best-known word. Single letters (F, W) are reactions
+// Drops ideas with less than two thirds the support of the biggest one, so the AI doesn't shout losing answers too.
+// An idea's support is how many people said it, or used its best-known word in any form ("heal", "healer"). Single letters (F, W) are reactions
 // or keys to press, so they neither push others out nor get dropped. counts: Map of text -> people.
 function leading(counts) {
   const words = new Map([...counts.keys()].map(text => [text, ideasIn(text)]))
-  const people = new Map()
-  for (const [text, n] of counts) for (const word of words.get(text)) people.set(word, (people.get(word) ?? 0) + n)
-  const support = text => Math.max(0, ...words.get(text).map(word => people.get(word)))
-  const most = Math.max(0, ...[...counts.keys()].map(support))
-  return most < 3 ? counts : new Map([...counts].filter(([text]) => letter(text) || support(text) >= most / 2))
+  const long = word => /^\p{L}{4,}$/u.test(word), akin = (a, b) => a === b || long(a) && long(b) && alike(a, b)
+  const people = word => [...counts].reduce((sum, [text, n]) => words.get(text).some(w => akin(w, word)) ? sum + n : sum, 0)
+  const supports = new Map([...words].map(([text, list]) => [text, Math.max(0, ...list.map(people))]))
+  const most = Math.max(0, ...supports.values())
+  return most < 3 ? counts : new Map([...counts].filter(([text]) => letter(text) || supports.get(text) >= most * 2 / 3))
 }
 
 const MOST = 12 // different messages shown to the AI; past that it's one-off chatter that drowns out the answer
