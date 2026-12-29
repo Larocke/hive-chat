@@ -26,15 +26,25 @@ export async function whatsOn(channel) {
 // Invisible characters go, except the one that joins emoji.
 const visible = text => text.replace(/[\p{Cc}\p{Cf}\u{E0000}-\u{E007F}]/gu, c => c === '\u200d' ? c : '')
 
-// One raw chat line -> { user, text, mod, to }, or null if it isn't a viewer talking. to is who they are answering, or ''.
+// What someone typed, without "/me" and the names of people being replied to.
+const typed = text => visible(text.replace(/^\x01ACTION (.*)\x01$/s, '$1')).replace(/^(@\w+[,:]?\s*)+/, '').trim()
+
+// Twitch writes a space in a tag as "\s", a semicolon as "\:" and a line break as "\r\n".
+const unescaped = value => value.replace(/\\(.?)/g, (_, c) => ({ s: ' ', ':': ';', r: ' ', n: ' ' })[c] ?? c).replace(/\s+/g, ' ')
+
+// One raw chat line -> { user, text, mod, to, quote }, or null if it isn't a viewer talking. to is who they are answering, or ''.
+// quote is the message they answer, { text, streamer: whether the streamer typed it }, or null if there's none or it's unsafe or a bot's.
 export function parseMessage(raw) {
-  const m = raw.match(/^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #\w+ :(.*)$/s)
+  const m = raw.match(/^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #(\w+) :(.*)$/s)
   if (!m || BOT.test(m[2])) return null
-  const text = visible(m[3].replace(/^\x01ACTION (.*)\x01$/s, '$1')) // "/me" messages
-    .replace(/^(@\w+[,:]?\s*)+/, '') // names of people being replied to
-    .trim()
-  const to = m[1]?.match(/(?:^|;)reply-parent-user-login=(\w+)/)?.[1] ?? m[3].match(/(?<!\S)@(\w+)/)?.[1].toLowerCase() ?? ''
-  return text ? { user: m[2], text, to, mod: /(?:^|[;,=])(broadcaster|moderator|lead_moderator)\//.test(m[1] ?? '') } : null
+  const [, tags = '', user, channel, all] = m, text = typed(all)
+  const tag = name => tags.match(`(?:^|;)${name}=([^;]*)`)?.[1] ?? ''
+  const author = tag('reply-parent-user-login'), answered = typed(unescaped(tag('reply-parent-msg-body')))
+  // Only bots answer commands like "!watchtime", and most don't have "bot" in their name.
+  if (!text || /^!\w/.test(answered) && !text.startsWith('!')) return null
+  const to = author || (all.match(/(?<!\S)@(\w+)/)?.[1].toLowerCase() ?? '')
+  const quote = answered && !BOT.test(author) && isSafe(answered) ? { text: answered, streamer: author === channel } : null
+  return { user, text, to, quote, mod: /(?:^|[;,=])(broadcaster|moderator|lead_moderator)\//.test(tags) }
 }
 
 // What Twitch itself reports in chat: raids, announcements, subs. In a shared chat, those of the other channels

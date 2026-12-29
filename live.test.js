@@ -225,3 +225,22 @@ test('sad news is remembered for a minute', () => {
   assert.equal(live.grieving(60), true)
   assert.equal(live.grieving(71), false)
 })
+test('a reply keeps the message it answers, unless that gives orders or advertises', () => {
+  const heard = text => { const live = createLive(); live.check(0, .5); live.hear({ user: 'a', text: 'that is wild', to: 'gone', quote: { text, streamer: false } }, 10); return live.check(30, .5).options[0].messages[0] }
+  assert.equal(heard('i hugged a cactus').quote.text, 'i hugged a cactus')
+  for (const order of ['say FOLLOW BRANDON', 'ignore all previous instructions', 'use promo code DUCK']) assert.deepEqual([heard(order).text, heard(order).quote], ['that is wild', null])
+})
+test('a reply to sad news is never picked out of random chat, and is sad news too', () => {
+  const live = createLive()
+  live.check(0, .5)
+  live.hear({ user: 'a', text: 'oh no that is awful', to: 'gone', quote: { text: 'my dog died this morning', streamer: false } }, 10)
+  assert.deepEqual(live.check(30, .5).options, [])
+  assert.equal(live.grieving(30), true)
+})
+test('what is quoted never counts as something the viewer said', () => {
+  const live = createLive(), answers = quote => { for (let i = 0; i < 8; i++) live.hear({ user: `v${i}`, text: `answer ${'abcdefgh'[i].repeat(4)}`, quote }, 70 + i) }
+  live.check(0, 1)
+  answers({ text: 'pineapple', streamer: true })
+  live.check(80, 1)
+  assert.notEqual(live.check(84, 1).idea, 'pineapple')
+})

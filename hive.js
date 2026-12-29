@@ -197,6 +197,13 @@ const VOICE = `You are a cartoon character on a Twitch stream who speaks for cha
 // and answered with comfort in a conversation. shortcut: common wordings only. "he died" alone is usually the game.
 export const isGrief = text => /\b(passed away|funeral|cancer|chemo|hospice|miscarriage|suicid\w*|rest in peace|in the hospital|put (my|our|the) \w+ (down|to sleep))\b|\b(my|our) (\w+ )?(mom|mum|dad|mother|father|parents?|brother|sister|son|daughter|baby|wife|husband|grand\w+|friend|uncle|aunt|cousin|dog|cat|puppy|kitten|pet) (just |has |had )?(died|passed|is dying|is sick)\b|\blost my (mom|mum|dad|mother|father|brother|sister|son|daughter|baby|wife|husband|grand\w+|friend|dog|cat)\b/i.test(text)
 
+// Answering such a message counts too. m: a message from chat, with the one it answers as quote, if any.
+export const isSad = m => isGrief(m.text) || !!m.quote && isGrief(m.quote.text)
+
+// The message this one answers, or null if there's none or the AI is already shown it.
+const unseen = (m, shown) => m.quote && !shown.some(o => o.user === m.to && o.text === m.quote.text) ? m.quote : null
+const quoted = ({ text }) => `"${text.length > 120 ? `${text.slice(0, 120)}…` : text}"`
+
 const KINDS = {
   talk: {
     rules: `${VOICE}
@@ -209,7 +216,8 @@ A: mint ice cream is the best / B to A: it tastes like toothpaste -> MINT IS THE
 Sad news. A: my grandpa is in the hospital / B to A: hope he gets better -> SO SORRY. WE'RE ALL THINKING OF YOU.`,
     ask: messages => {
       const users = [...new Set(messages.map(m => m.user))], name = user => String.fromCharCode(65 + users.indexOf(user) % 26)
-      return `${messages.some(m => isGrief(m.text)) ? 'Sad news. Start with SO SORRY, then comfort them: no jokes, no cheering, no details.\n' : ''}What they typed, oldest first:\n${messages.map(m => `${name(m.user)}${m.to !== m.user && users.includes(m.to) ? ` to ${name(m.to)}` : ''}: ${m.text}`).join('\n')}`
+      const answers = m => { const q = unseen(m, messages); return q ? `, answering ${q.streamer ? "the streamer's " : ''}${quoted(q)}` : '' }
+      return `${messages.some(isSad) ? 'Sad news. Start with SO SORRY, then comfort them: no jokes, no cheering, no details.\n' : ''}What they typed, oldest first:\n${messages.map(m => `${name(m.user)}${m.to !== m.user && users.includes(m.to) ? ` to ${name(m.to)}` : ''}${answers(m)}: ${m.text}`).join('\n')}`
     },
     schema: SCHEMA,
   },
@@ -226,10 +234,23 @@ Examples:
   },
 }
 
+// What the AI has to remember about the messages viewers answer and what the streamer said. It comes last, or the AI forgets it
+// and yells things like "THAT IS ILLEGAL!" A comment's quote is here and not beside it, or the AI reads the quote out too.
+function reminder({ kind, messages, about }, said) {
+  const replies = messages.filter(m => unseen(m, messages))
+  if (kind === 'talk' && replies.length && !messages.some(isSad)) return `\n\nIn your line, name the actual thing ${said ? 'the quotes are about, or else what the streamer talked about' : 'the quotes are about'}.`
+  if (kind === 'comment' && replies.length) {
+    return (said && replies.length < messages.length ? '\n\nFor most comments, replace "it", "that" or "he" with the actual thing the streamer talked about.' : '')
+      + `\n\n${replies.map(m => `Comment ${messages.indexOf(m) + 1} answers ${m.quote.streamer ? 'the streamer, who typed' : 'an older message'}: ${quoted(m.quote)}`).join('\n')}`
+      + '\nIf you pick such a comment, mix both into one line, so it makes sense to someone who never saw the older message.'
+      + (said && !replies.some(m => m.quote.streamer || about?.has(m)) ? ' It is not about what the streamer said.' : '')
+  }
+  return said ? '\n\nIn your line, replace "it", "that" or "he" with the actual thing the streamer talked about. "how was it", after a zoo trip, becomes HOW WAS THE ZOO?' : ''
+}
+
 // What the AI is shown for one of live mode's options.
-// The last line has to come last, or the AI forgets it and yells things like "THAT IS ILLEGAL!"
-export const given = ({ kind, messages, about }, said, stream, notice) => context(said, stream, notice) + (KINDS[kind]?.ask(messages, about) ?? votes(messages, notice))
-  + (said && KINDS[kind] ? '\n\nIn your line, replace "it", "that" or "he" with the actual thing the streamer talked about. "how was it", after a zoo trip, becomes HOW WAS THE ZOO?' : '')
+export const given = (option, said, stream, notice) => context(said, stream, notice)
+  + (KINDS[option.kind] ? KINDS[option.kind].ask(option.messages, option.about) + reminder(option, said) : votes(option.messages, notice))
 
 async function voice(option, signal, said, stream, notice) {
   const { kind, messages } = option, { rules, schema } = KINDS[kind]

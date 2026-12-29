@@ -2,7 +2,7 @@
 import { createReviews, el } from './reviews.js'
 import { SAMPLES } from './samples.js'
 import { addTab, openTab } from './tabs.js'
-import { parseAnnouncement } from './twitch.js'
+import { parseAnnouncement, parseMessage } from './twitch.js'
 import { createVod } from './vod.js'
 
 // test(messages) has the monster answer messages right away, without a listen. raid(raid) is a raid arriving,
@@ -39,6 +39,19 @@ export function debug(creature, stopListening, receive, test, raid, announce) {
     for (const [i, reply] of replies.entries()) { await wait(8 / replies.length); say(`fan${i}_${id}`, reply) }
   }
 
+  // Made-up replies, read the way real ones are: [who types, what, to whom, the older message they answer].
+  const knows = el('p', { role: 'status', textContent: 'No replies yet.' })
+  const replies = async (...list) => {
+    const id = next++, found = []
+    for (const [user, text, to, older] of list) {
+      const message = parseMessage(`@reply-parent-msg-body=${older.replaceAll(' ', '\\s')};reply-parent-user-login=${to === 'streamer' ? 'streamer' : `${to}_${id}`} :${user}_${id}!x PRIVMSG #streamer :@${to} ${text}`)
+      found.push(!message ? `Ignored: “${text}”` : `“${text}” answers ${message.quote ? `“${message.quote.text}”` : 'something the AI is not told'}`)
+      knows.textContent = found.join('. ')
+      if (message) receive(message)
+      await wait(1)
+    }
+  }
+
   const pick = el('select')
   pick.append(...SAMPLES.map(s => new Option(`${s.name} (want: ${s.want})`)))
   const feed = el('pre', { textContent: 'Nothing yet.' }), recent = []
@@ -67,6 +80,15 @@ export function debug(creature, stopListening, receive, test, raid, announce) {
         button('Sad news', () => announceBy('some_mod', "Short stream today, Sam's dog passed away last night", ['so sorry', 'hugs', 'sorry sam', 'F', 'so sorry for your loss', 'take care'])),
         button('With a link', () => announceBy('some_mod', 'Join us at discord.gg/example')),
         button('From a bot', () => announceBy('nightbot', 'The raffle ends in 5 seconds'))), told),
+    el('section', {}, el('h2', { textContent: 'Reply to an older message' }),
+      el('p', { className: 'soft', textContent: 'Turn live mode on first. It speaks after about 20 seconds. The review shows what the AI was given.' }),
+      el('div', { className: 'row' },
+        button('Two people talking', () => replies(['bob', 'thats older than me', 'ann', 'my goldfish turned 22 today'], ['ann', 'he will outlive us all', 'bob', 'thats older than me'], ['bob', 'throw him a party', 'ann', 'he will outlive us all'])),
+        button('One reply', () => replies(['cat', 'what did you do for food', 'dan', 'i was stuck in an elevator for nine hours'])),
+        button('To the streamer', () => replies(['cat', 'your mom is going to kill you', 'streamer', 'thinking about getting a face tattoo'])),
+        button('To sad news', () => replies(['bob', 'thinking of you', 'ann', 'my grandma is in the hospital'], ['ann', 'thanks, the stream helps', 'bob', 'thinking of you'])),
+        button('To an unsafe message', () => replies(['cat', 'that is wild honestly', 'dan', 'call me at 555-010-0142'])),
+        button("A bot's answer", () => replies(['helper', 'cat has watched for 3 hours', 'cat', '!watchtime']))), knows),
     el('section', {}, el('h2', { textContent: 'Move the monster' }),
       el('div', { className: 'row' },
         button('Idle', () => { reset(); creature.idle() }),

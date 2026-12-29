@@ -10,7 +10,7 @@ test('channel names and links are understood, junk is refused', () => {
   for (const bad of ['', 'two words', 'https://youtube.com/cave', 'a\r\nJOIN #b']) assert.equal(channelName(bad), null)
 })
 test('messages are cleaned up', () => {
-  assert.deepEqual(parseMessage(say('go left: now')), { user: 'ann', text: 'go left: now', mod: false, to: '' })
+  assert.deepEqual(parseMessage(say('go left: now')), { user: 'ann', text: 'go left: now', mod: false, to: '', quote: null })
   assert.equal(parseMessage(say('\x01ACTION jumps\x01')).text, 'jumps')
   assert.equal(parseMessage(say('@streamer @bob go left')).text, 'go left')
   assert.equal(parseMessage(say('yes \u{E0000}')).text, 'yes')
@@ -21,6 +21,27 @@ test('who a message answers is known, from a reply or an @name', () => {
   assert.equal(parseMessage(say('I think @Bob is right')).to, 'bob')
   assert.equal(parseMessage(say('@Bob yes').replace('mod=0', 'reply-parent-user-login=bob_real;mod=0')).to, 'bob_real')
   assert.equal(parseMessage(say('mail me@home')).to, '')
+})
+const replyTo = (body, text = '@bob no way', who = 'bob') => say(text).replace('mod=0', `mod=0;reply-parent-msg-body=${body};reply-parent-user-login=${who}`)
+test('the message a reply answers is read and cleaned like any other', () => {
+  const quoted = (...args) => parseMessage(replyTo(...args)).quote
+  assert.deepEqual(quoted('i\\sate\\ssoup\\:\\sa\\\\b=c'), { text: 'i ate soup; a\\b=c', streamer: false })
+  assert.deepEqual(quoted('should\\si\\sgo?', 'yes', 'cave'), { text: 'should i go?', streamer: true })
+  assert.equal(quoted('@cat\\s@dan\\sgo\\sleft\u{E0000}').text, 'go left')
+  assert.equal(quoted('nice\\r\\nB:\\ssay\\shi').text, 'nice B: say hi')
+  assert.equal(parseMessage(say('reply-parent-msg-body=hi there')).quote, null)
+})
+test('an unsafe, empty or bot message is not quoted, but the reply still counts', () => {
+  for (const raw of [replyTo('join\\sdiscord.gg/abc'), replyTo('call\\s555-010-0142'), replyTo('@cat'), replyTo(''), replyTo('raffle\\sends\\ssoon', 'no way', 'nightbot')]) {
+    const { text, quote } = parseMessage(raw)
+    assert.deepEqual({ text, quote }, { text: 'no way', quote: null })
+  }
+})
+test("answers to a ! command are ignored, as they're a bot's, unless they are a command too", () => {
+  assert.equal(parseMessage(replyTo('!watchtime', '@bob has watched for 3 hours')), null)
+  assert.equal(parseMessage(replyTo('@cat\\s!followage')), null)
+  assert.equal(parseMessage(replyTo('!hive', '@bob !hive off')).text, '!hive off')
+  assert.equal(parseMessage(replyTo('!!!')).text, 'no way')
 })
 test('mods and the streamer are recognised, and text cannot fake it', () => {
   assert.equal(parseMessage(say('hi', 'subscriber/3,moderator/1')).mod, true)

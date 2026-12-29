@@ -1,6 +1,6 @@
 // Decides when live mode speaks and about what, by counting only. The AI then writes the line. Seconds throughout.
 import { readEmotes } from './emotes.js'
-import { ideas, isGrief, topics } from './hive.js'
+import { ideas, isSad, topics } from './hive.js'
 
 const WINDOW = 20, MEMORY = 300 // how far back it looks for agreement, and for what's normal in this chat
 const RECENT = 60 // how far back it looks for conversations and comments
@@ -108,12 +108,12 @@ export function createLive() {
     if (now && open[0]?.heard && open[0].people.size > now.people.size) open.unshift(open.shift(), now) // more people are answering the streamer
     else if (now) open.unshift(now)
 
-    const latest = [...new Map(honest.filter(m => !m.used && usable(m.text) && !isGrief(m.text)).map(m => [m.user, m])).values()]
+    const latest = [...new Map(honest.filter(m => !m.used && usable(m.text) && !isSad(m)).map(m => [m.user, m])).values()]
     const votes = mostlyShort(latest)
     let comments = [...new Map(latest.map(m => [m.text.toLowerCase(), m])).values()]
     if (comments.some(m => m.user !== featured)) comments = comments.filter(m => m.user !== featured)
     comments = comments.toSorted((a, b) => about.has(a) - about.has(b) || full(a) - full(b)).slice(-CHOICES) // the best last: on the streamer's topic, then proper sentences, then the newest
-    const left = recent.filter(m => !m.used && !isGrief(m.text)), mood = left.length && { kind: 'mood', messages: left }
+    const left = recent.filter(m => !m.used && !isSad(m)), mood = left.length && { kind: 'mood', messages: left }
     return {
       people,
       options: [open[0], open[1], votes && mood, comments.length && { kind: 'comment', messages: comments, about }, old[0], !votes && mood].filter(Boolean),
@@ -123,7 +123,8 @@ export function createLive() {
 
   return {
     // Feelings count as ideas too, so a whole chat laughing is agreement.
-    hear({ user, text, to = '' }, time) { heard.push({ user, text, to, time, used: false, backs: [...new Set([...ideas(text), ...readEmotes(text).feelings.map(f => `(${f})`)])] }) },
+    // An order can't get in by quoting it either.
+    hear({ user, text, to = '', quote = null }, time) { heard.push({ user, text, to, quote: quote && ORDER.test(quote.text) ? null : quote, time, used: false, backs: [...new Set([...ideas(text), ...readEmotes(text).feelings.map(f => `(${f})`)])] }) },
     // Tell it about everything said on stream, so it doesn't talk over that or repeat itself. option is the one that was used,
     // or nothing for an answer the streamer asked for. chosen is the comment picked out, if any.
     spoke(time, option = { kind: 'agree', idea: '', messages: heard }, chosen = null) {
@@ -144,7 +145,7 @@ export function createLive() {
       const known = new Set(heard.filter(m => m.time < time).map(m => m.user))
       return [...new Map(heard.filter(m => !known.has(m.user)).map(({ user, text }) => [user, { user, text }])).values()]
     },
-    grieving: time => heard.some(m => m.time > time - RECENT && isGrief(m.text)),
+    grieving: time => heard.some(m => m.time > time - RECENT && isSad(m)),
     // Call about once a second. options is empty until it's time to speak, then holds what to speak about, best first.
     // speech is what the streamer just said: people talking about that get more weight.
     check(time, level, speech = '') {

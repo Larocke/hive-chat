@@ -11,7 +11,7 @@ test('a chat file is cleaned like live chat and put in order', () => {
     comment(4, 'cat', '!hive'), { ...comment(5, '', 'deleted account'), commenter: null }, { ...comment(6, 'dan', 'yo'), message: { body: 'yo', user_badges: null } },
   ]
   assert.deepEqual(readChat({ comments }), [
-    { time: 2, user: 'mod_guy', text: 'hi', mod: true, to: '' }, { time: 6, user: 'dan', text: 'yo', mod: false, to: '' }, { time: 9.5, user: 'ann', text: 'go left', mod: false, to: 'bob' },
+    { time: 2, user: 'mod_guy', text: 'hi', mod: true, to: '', quote: null }, { time: 6, user: 'dan', text: 'yo', mod: false, to: '', quote: null }, { time: 9.5, user: 'ann', text: 'go left', mod: false, to: 'bob', quote: null },
   ])
 })
 test('other files are refused', () => {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { answer, chime, suspects, tally, within, withoutOwnWords } from './hive.js'
+import { answer, chime, given, suspects, tally, within, withoutOwnWords } from './hive.js'
 import { SAMPLES } from './samples.js'
 
 const from = (...pairs) => pairs.map(([user, text]) => ({ user, text }))
@@ -207,4 +207,44 @@ test('the AI is asked what the winning choice stands for, only if it was announc
   assert.equal(await asked({ 2: 6 }, '20% off for 2 hours'), undefined)
   assert.equal(await asked({ left: 6 }, '1 for the bow, 2 for the sword'), undefined)
   assert.equal(await asked({ 2: 6 }), undefined)
+})
+const answering = (user, to, text, quoted, streamer = false) => ({ user, to, text, quote: quoted ? { text: quoted, streamer } : null })
+const lastLine = text => text.split('\n').at(-1)
+test('a conversation shows the AI what a reply answers, unless that is already there', () => {
+  const messages = [answering('ann', 'bob', 'no way', 'i ate a candle'), answering('bob', 'ann', 'way', 'no way'), answering('cat', 'gone', 'why', 'x'.repeat(300)), answering('dan', 'cave', 'do it', 'should i jump', true)]
+  const text = given({ kind: 'talk', messages })
+  assert.match(text, /A to B, answering "i ate a candle": no way\nB to A: way\nC, answering "x{120}…": why\nD, answering the streamer's "should i jump": do it/)
+  assert.match(lastLine(text), /the quotes are about\.$/)
+  assert.doesNotMatch(given({ kind: 'talk', messages: [messages[1], messages[0]].map(m => ({ ...m, quote: null })) }), /quote|answering/)
+})
+test('someone else typing the same words does not hide what a reply answers', () => {
+  assert.match(given({ kind: 'talk', messages: [answering('ann', 'bob', 'why', 'soup'), answering('cat', 'ann', 'soup', '')] }), /answering "soup": why/)
+})
+test('a conversation that answers sad news is answered with comfort', () => {
+  const text = given({ kind: 'talk', messages: [answering('ann', 'bob', 'aw no', 'my dog died'), answering('bob', 'ann', 'he was 14')] })
+  assert.match(text, /^Sad news/)
+  assert.doesNotMatch(text, /quotes are about/)
+})
+test('a comment shows what it answers below the list, so it is not read out', () => {
+  const messages = [answering('ann', '', 'my soup is cold'), answering('bob', 'gone', 'how did you not scream', 'a snake was in my shoe'), answering('cat', 'cave', 'do it', 'should i jump', true)]
+  const text = given({ kind: 'comment', messages })
+  assert.match(text, /1\. my soup is cold\n2\. how did you not scream\n3\. do it\n\nComment 2 answers an older message: "a snake was in my shoe"\nComment 3 answers the streamer, who typed: "should i jump"\n/)
+  assert.match(lastLine(text), /mix both into one line/)
+})
+test('with speech heard too, what a comment answers comes last', () => {
+  const reply = answering('bob', 'gone', 'did it hurt', 'a swan bit me'), other = answering('ann', '', 'how was it')
+  const mixed = given({ kind: 'comment', messages: [other, reply] }, 'I went to the zoo'), alone = given({ kind: 'comment', messages: [reply] }, 'I went to the zoo')
+  assert.match(mixed, /For most comments[^]*streamer talked about[^]*Comment 2 answers/)
+  assert.doesNotMatch(alone, /For most comments/)
+  for (const text of [mixed, alone]) assert.match(lastLine(text), /not about what the streamer said\.$/)
+  assert.doesNotMatch(lastLine(given({ kind: 'comment', messages: [reply], about: new Set([reply]) }, 'a swan')), /not about/)
+  assert.doesNotMatch(lastLine(given({ kind: 'comment', messages: [answering('bob', 'cave', 'do it', 'should i jump', true)] }, 'should I jump')), /not about/)
+  assert.match(lastLine(given({ kind: 'talk', messages: [reply] }, 'I went to the zoo')), /quotes are about, or else what the streamer talked about/)
+  assert.match(lastLine(given({ kind: 'talk', messages: [other] }, 'I went to the zoo')), /the actual thing the streamer talked about/)
+})
+test('quotes are never shown or counted when chat votes', async () => {
+  const chat = crowd({ yes: 6 }), hive = fakeHive('YES!')
+  assert.equal(tally(chat.map(m => ({ ...m, quote: { text: 'should i jump', streamer: true } }))), tally(chat))
+  await answer(hive, chat.map(m => ({ ...m, quote: { text: 'should i jump', streamer: true } })))
+  assert.doesNotMatch(hive.prompts[0], /jump/)
 })

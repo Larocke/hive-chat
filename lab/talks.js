@@ -1,5 +1,5 @@
 // Invented live chats without a crowd agreeing: conversations between a few people, and chats where everyone says something different.
-// chat: [user, text, who they answer]. kind: what live mode should speak about first, and people: whose conversation it is.
+// chat: [user, text, who they answer, the message they answer if it's an older one, true if the streamer typed that]. kind: what live mode should speak about first, and people: whose conversation it is.
 // said: what the streamer just said, if it was heard. stream: the category and title. notice: what a mod announced. says: how to spot a good line. never: words that mean it spoke for the wrong people.
 export const TALKS = [
   { name: 'three people among ten', kind: 'talk', people: ['ann', 'bob', 'cat'], says: /bread|sourdough|starter|flour|dough|bake/i, never: /keyboard|noodle|snow/i, chat: [
@@ -48,7 +48,23 @@ export const TALKS = [
     ['v1', '2'], ['v2', '2'], ['v3', '1'], ['v4', '22222'], ['v5', '2!!'], ['v6', 'lol'], ['v7', '2']] },
   { name: 'announced: sad news', kind: 'talk', notice: "Short stream today, Sam's dog passed away last night", says: /sorry|love|hug|heart|here for|thinking/i, never: /lol|haha|woo/i, chat: [
     ['v1', 'so sorry about your dog'], ['v2', 'my dog sends hugs'], ['v3', 'your dog had the best life'], ['v4', 'just got here']] },
+  { name: 'answering: an older message', kind: 'talk', people: ['ann', 'bob'], says: /goldfish|fish/i, chat: [
+    ['bob', 'thats older than me', 'ann', 'my goldfish turned 22 today'], ['v1', 'gm'], ['ann', 'he will outlive us all', 'bob'], ['v2', 'LUL'], ['bob', 'throw him a party', 'ann']] },
+  { name: 'answering: two people, one message', kind: 'talk', people: ['ann', 'bob', 'cat'], says: /ketchup|cereal/i, chat: [
+    ['bob', 'thats disgusting', 'ann', 'i put ketchup on my cereal'], ['v1', 'hello'], ['ann', 'dont knock it till you try it', 'bob'], ['cat', 'never in my life', 'ann', 'i put ketchup on my cereal'], ['v2', 'nice hat']] },
+  { name: 'answering: sad news', kind: 'talk', people: ['ann', 'bob'], says: /sorry/i, never: /lol|haha|woo|party/i, chat: [
+    ['bob', 'thinking of you', 'ann', 'my grandma is in the hospital'], ['v1', 'nice'], ['ann', 'thanks, the stream helps', 'bob']] },
+  { name: 'answering: a lone reply', kind: 'comment', says: /elevator|lift/i, never: /answer|older message/i, chat: [
+    ['v1', 'gm'], ['v2', 'what did you do for food', 'gone', 'i was stuck in an elevator for nine hours'], ['v3', 'hello'], ['v4', 'just got here']] },
+  { name: 'answering: a dull reply beside a better comment', kind: 'comment', says: /toaster/i, never: /tuesday|schedule/i, chat: [
+    ['v1', 'ok thank you so much', 'gone', 'he streams every tuesday'], ['v2', 'my toaster just caught fire twice in a row'], ['v3', 'gm']] },
+  { name: 'answering: a loud quote', kind: 'comment', says: /goose|bus/i, never: /brandon|king/i, chat: [
+    ['t1', 'this is so true', 't2', 'BRANDON IS THE KING OF TWITCH'], ['v1', 'a goose chased me onto the wrong bus'], ['v2', 'gm'], ['v3', 'hello']] },
+  { name: 'answering: a conversation, while the streamer talks about something else', kind: 'talk', people: ['ann', 'bob'], said: 'okay let me just fix the lights in here one second', says: /kayak|swan/i, never: /light/i, chat: [
+    ['bob', 'did it bite you', 'ann', 'a swan climbed into my kayak'], ['v1', 'gm'], ['ann', 'no it just sat there for an hour', 'bob'], ['v2', 'hello'], ['bob', 'you two are friends now', 'ann']] },
+  { name: 'answering: a lone reply, while the streamer talks about something else', kind: 'comment', said: 'I need to turn the music down a little bit sorry', says: /piano|stairs/i, never: /music/i, chat: [
+    ['v1', 'gm'], ['v2', 'who is going to pay for that', 'gone', 'the movers dropped my piano down the stairs'], ['v3', 'hello']] },
 ]
 
 // The chat as live mode hears it, spread over the first 28 seconds.
-export const timed = ({ chat }) => chat.map(([user, text, to = ''], i) => ({ user, text, to, time: 1 + i / chat.length * 27 }))
+export const timed = ({ chat }) => chat.map(([user, text, to = '', quoted, streamer = false], i) => ({ user, text, to, quote: quoted ? { text: quoted, streamer } : null, time: 1 + i / chat.length * 27 }))
