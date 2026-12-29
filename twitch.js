@@ -23,29 +23,43 @@ export async function whatsOn(channel) {
   return (await Promise.all([ask('game', 50), ask('title', 100)])).filter(Boolean).join(': ')
 }
 
+// Invisible characters go, except the one that joins emoji.
+const visible = text => text.replace(/[\p{Cc}\p{Cf}\u{E0000}-\u{E007F}]/gu, c => c === '\u200d' ? c : '')
+
 // One raw chat line -> { user, text, mod, to }, or null if it isn't a viewer talking. to is who they are answering, or ''.
 export function parseMessage(raw) {
   const m = raw.match(/^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #\w+ :(.*)$/s)
   if (!m || BOT.test(m[2])) return null
-  const text = m[3]
-    .replace(/^\x01ACTION (.*)\x01$/s, '$1') // "/me" messages
-    .replace(/[\p{Cc}\p{Cf}\u{E0000}-\u{E007F}]/gu, c => c === '\u200d' ? c : '') // invisible characters, keeping joined emoji
+  const text = visible(m[3].replace(/^\x01ACTION (.*)\x01$/s, '$1')) // "/me" messages
     .replace(/^(@\w+[,:]?\s*)+/, '') // names of people being replied to
     .trim()
   const to = m[1]?.match(/(?:^|;)reply-parent-user-login=(\w+)/)?.[1] ?? m[3].match(/(?<!\S)@(\w+)/)?.[1].toLowerCase() ?? ''
   return text ? { user: m[2], text, to, mod: /(?:^|[;,=])(broadcaster|moderator|lead_moderator)\//.test(m[1] ?? '') } : null
 }
 
-// One raw chat line -> { login, name, viewers }, or null if nobody is raiding this channel. In a shared chat,
-// raids on the other channels arrive as "sharedchatnotice", so they don't match.
+// What Twitch itself reports in chat: raids, announcements, subs. In a shared chat, those of the other channels
+// have the msg-id "sharedchatnotice", so they are never taken for this channel's.
+function notice(raw) {
+  const [, tags, text = ''] = raw.match(/^@(\S+) :tmi\.twitch\.tv USERNOTICE #\w+(?: :(.*))?$/s) ?? []
+  return tags ? { ...Object.fromEntries(tags.split(';').map(t => t.split('='))), text } : {}
+}
+
+// One raw chat line -> what the streamer or a mod announced, or '' if it's something else, from a bot, or unsafe.
+export function parseAnnouncement(raw) {
+  const { 'msg-id': id, login, text } = notice(raw)
+  if (id !== 'announcement' || !login || BOT.test(login)) return ''
+  const said = visible(text).replace(/\s+/g, ' ').trim()
+  return isSafe(said) ? said.slice(0, 200) : ''
+}
+
+// One raw chat line -> { login, name, viewers }, or null if nobody is raiding this channel.
 export function parseRaid(raw) {
-  const tags = raw.match(/^@(\S+) :tmi\.twitch\.tv USERNOTICE #/)?.[1].split(';').map(t => t.split('='))
-  const { 'msg-id': id, 'msg-param-login': login, 'msg-param-displayName': name, 'msg-param-viewerCount': viewers } = Object.fromEntries(tags ?? [])
+  const { 'msg-id': id, 'msg-param-login': login, 'msg-param-displayName': name, 'msg-param-viewerCount': viewers } = notice(raw)
   return id === 'raid' && login ? { login, name: name?.replaceAll('\\s', ' ').trim() || login, viewers: Math.max(0, parseInt(viewers, 10) || 0) } : null
 }
 
 // onStatus gets 'connecting', 'live', 'missing' (no such channel) or 'reconnecting'. Returns a function that disconnects.
-export function connect(channel, { onMessage, onRaid, onStatus }) {
+export function connect(channel, { onMessage, onRaid, onAnnouncement, onStatus }) {
   let ws, timers = [], failures = 0, stopped = false
 
   function open() {
@@ -82,9 +96,10 @@ export function connect(channel, { onMessage, onRaid, onStatus }) {
           failures = 0
           onStatus('live')
         } else {
-          const message = parseMessage(raw), raid = parseRaid(raw)
+          const message = parseMessage(raw), raid = parseRaid(raw), announced = parseAnnouncement(raw)
           if (message) onMessage(message)
           if (raid) onRaid(raid)
+          if (announced) onAnnouncement(announced)
         }
       }
     }

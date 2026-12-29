@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { channelName, connect, parseMessage, parseRaid, whatsOn } from './twitch.js'
+import { channelName, connect, parseAnnouncement, parseMessage, parseRaid, whatsOn } from './twitch.js'
 
 const say = (text, badges = '') => `@badges=${badges};mod=0 :ann!ann@ann.tmi.twitch.tv PRIVMSG #cave :${text}`
 const JOINED = '@slow=0 :tmi.twitch.tv ROOMSTATE #cave\r\n'
@@ -41,14 +41,21 @@ test('raids are read, and nothing else is taken for one', () => {
   for (const other of [notice('unraid'), notice('resub'), notice('sharedchatnotice', 'source-msg-id=raid;'), say(notice('raid'))]) assert.equal(parseRaid(other), null)
 })
 
+const announce = (text, id = 'announcement', login = 'ann') => `@login=${login};msg-id=${id};msg-param-color=PRIMARY :tmi.twitch.tv USERNOTICE #cave :${text}`
+test('announcements are read, unless from a bot, unsafe or for another channel', () => {
+  assert.equal(parseAnnouncement(announce('Vote:  1 for the bow: go! \u{E0000}')), 'Vote: 1 for the bow: go!')
+  assert.equal(parseAnnouncement(announce('a'.repeat(300))).length, 200)
+  for (const other of [announce('hi', 'announcement', 'nightbot'), announce('join discord.gg/abc'), announce('join discord.\u200bgg/abc'), announce('hi', 'sharedchatnotice'), announce('hi', 'resub'), notice('raid'), announce(' '), say(announce('hi'))]) assert.equal(parseAnnouncement(other), '')
+})
+
 function fakeTwitch(t) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
   const sockets = [], real = globalThis.WebSocket
   globalThis.WebSocket = class { sent = []; readyState = 1; constructor() { sockets.push(this) } send(s) { this.sent.push(s) } close() { this.closed = true } }
   t.after(() => { globalThis.WebSocket = real })
-  const got = [], raids = [], status = []
-  const stop = connect('cave', { onMessage: m => got.push(m.text), onRaid: r => raids.push(r.login), onStatus: s => status.push(s) })
-  return { sockets, got, raids, status, stop, tick: s => t.mock.timers.tick(s * 1000) }
+  const got = [], raids = [], announced = [], status = []
+  const stop = connect('cave', { onMessage: m => got.push(m.text), onRaid: r => raids.push(r.login), onAnnouncement: a => announced.push(a), onStatus: s => status.push(s) })
+  return { sockets, got, raids, announced, status, stop, tick: s => t.mock.timers.tick(s * 1000) }
 }
 test('a live channel delivers messages and answers pings', t => {
   const { sockets: [s], got, status, tick } = fakeTwitch(t)
@@ -57,10 +64,10 @@ test('a live channel delivers messages and answers pings', t => {
   assert.ok(s.sent.includes('PONG :tmi.twitch.tv'))
   assert.deepEqual(status, ['connecting', 'live'])
 })
-test('a raid is delivered, and is not a message', t => {
-  const { sockets: [s], got, raids } = fakeTwitch(t)
-  s.onopen(); s.onmessage({ data: `${JOINED}${notice('raid')}\r\n` })
-  assert.deepEqual([raids, got], [['novaplays'], []])
+test('a raid and an announcement are delivered, and are not messages', t => {
+  const { sockets: [s], got, raids, announced } = fakeTwitch(t)
+  s.onopen(); s.onmessage({ data: `${JOINED}${notice('raid')}\r\n${announce('Vote now')}\r\n` })
+  assert.deepEqual([raids, announced, got], [['novaplays'], ['Vote now'], []])
 })
 test('a channel that does not exist is reported and not retried', t => {
   const { sockets, status, tick } = fakeTwitch(t)

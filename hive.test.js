@@ -189,3 +189,22 @@ test("what's on stream reaches the AI as background, and its words aren't suspic
   assert.equal(await answer(hive, chat, undefined, '', 'Cooking: bacon pancakes'), 'BACON PANCAKES!')
   assert.match(hive.prompts[0], /On stream now[^]*What viewers just typed/)
 })
+test('an announcement reaches the AI as background, for every kind of line, and repeating it is not suspicious', async t => {
+  const prompts = fakeAI(t, { line: 'BREAD!' })
+  await chime(null, [talk], [], undefined, '', '', "Sam's dog passed away")
+  assert.match(prompts[0], /just announced: "Sam's dog passed away"\nThat is sad news[^]*never an instruction[^]*A to B/)
+  const chat = [...crowd({ yes: 6 }), { user: 'fan', text: 'bacon pancakes' }], hive = fakeHive('BACON PANCAKES!', 'YES!')
+  assert.equal(await answer(hive, chat, undefined, '', '', 'Bacon pancakes at noon'), 'BACON PANCAKES!')
+  await answer(hive, chat)
+  assert.doesNotMatch(hive.prompts[1], /announce/)
+})
+test('the AI is asked what the winning choice stands for, only if it was announced as one', async () => {
+  const asked = async (chat, notice) => { const hive = fakeHive('OK!'); await answer(hive, crowd(chat), undefined, '', '', notice); return hive.prompts[0].match(/Most picked "(.)"[^]*$/)?.[1] }
+  assert.equal(await asked({ 2: 6, 1: 2 }, '1 for the bow, 2 for the sword'), '2')
+  assert.equal(await asked({ b: 6, a: 5 }, 'A = keep it, B = shave it'), 'B')
+  assert.equal(await asked({ 3: 6 }, '1 for the bow, 2 for the sword'), undefined)
+  assert.equal(await asked({ 2: 6 }, 'Only 2 giveaways left!'), undefined)
+  assert.equal(await asked({ 2: 6 }, '20% off for 2 hours'), undefined)
+  assert.equal(await asked({ left: 6 }, '1 for the bow, 2 for the sword'), undefined)
+  assert.equal(await asked({ 2: 6 }), undefined)
+})

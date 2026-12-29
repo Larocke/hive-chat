@@ -2,10 +2,12 @@
 import { createReviews, el } from './reviews.js'
 import { SAMPLES } from './samples.js'
 import { addTab, openTab } from './tabs.js'
+import { parseAnnouncement } from './twitch.js'
 import { createVod } from './vod.js'
 
-// test(messages) has the monster answer messages right away, without a listen. raid(raid) is a raid arriving.
-export function debug(creature, stopListening, receive, test, raid) {
+// test(messages) has the monster answer messages right away, without a listen. raid(raid) is a raid arriving,
+// announce(text) a mod's announcement.
+export function debug(creature, stopListening, receive, test, raid, announce) {
   const wait = s => new Promise(r => setTimeout(r, s * 1000))
   const button = (textContent, onclick, className = '') => el('button', { textContent, onclick, className })
   const line = el('input', { value: 'GO INSIDE THE CAVE!', maxLength: 70, ariaLabel: 'Line to speak', className: 'grow' })
@@ -26,6 +28,15 @@ export function debug(creature, stopListening, receive, test, raid) {
     const id = next++, fans = Math.min(viewers, 40)
     raid({ login: `raider${id}`, name, viewers })
     for (let i = 0; i < fans; i++) { await wait(20 / fans); say(`fan${i}_${id}`, `${name} RAID!!`) }
+  }
+
+  // A made-up announcement, read the way a real one is, then chat's replies over 8 seconds.
+  const told = el('p', { role: 'status', textContent: 'Nothing announced yet.' })
+  const announceBy = async (login, text, replies = []) => {
+    const heard = parseAnnouncement(`@login=${login};msg-id=announcement :tmi.twitch.tv USERNOTICE #x :${text}`), id = next++
+    if (heard) announce(heard)
+    told.textContent = heard ? `The AI knows for 3 minutes: “${heard}”` : `Ignored: “${text}”`
+    for (const [i, reply] of replies.entries()) { await wait(8 / replies.length); say(`fan${i}_${id}`, reply) }
   }
 
   const pick = el('select')
@@ -49,6 +60,13 @@ export function debug(creature, stopListening, receive, test, raid) {
         button('By 4,200', () => raidBy('BigBen', 4200)),
         button('By an unsafe name', () => raidBy('call5551234567', 30)),
         button('By two at once', () => { raidBy('NovaPlays', 240); raidBy('CozyCass', 35) }))),
+    el('section', {}, el('h2', { textContent: 'Make an announcement' }),
+      el('p', { className: 'soft', textContent: 'Start a listen first. Chat answers the vote and the sad news by itself.' }),
+      el('div', { className: 'row' },
+        button('Vote', () => announceBy('some_mod', 'Vote now: 1 for the bow, 2 for the sword', ['2', '2', '1', '2!!', '222', '2', 'lol', '2 all the way', '1', '2', '2', '2 2'])),
+        button('Sad news', () => announceBy('some_mod', "Short stream today, Sam's dog passed away last night", ['so sorry', 'hugs', 'sorry sam', 'F', 'so sorry for your loss', 'take care'])),
+        button('With a link', () => announceBy('some_mod', 'Join us at discord.gg/example')),
+        button('From a bot', () => announceBy('nightbot', 'The raffle ends in 5 seconds'))), told),
     el('section', {}, el('h2', { textContent: 'Move the monster' }),
       el('div', { className: 'row' },
         button('Idle', () => { reset(); creature.idle() }),

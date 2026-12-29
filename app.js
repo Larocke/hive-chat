@@ -29,9 +29,13 @@ function act(move, ...args) {
 const creature = Object.fromEntries(MOVES.map(move => [move, (...args) => act(move, ...args)]))
 const SHRUG = '…HUH?', PATIENCE = 10000
 let hive, aiState = 'checking', live = false, thinking, disconnect, demo = null, demosPlayed = 0
-let channel = '', streamEdited = false, raids = createRaids()
+let channel = '', streamEdited = false, raids = createRaids(), announced = null
 // What the AI is told is going on. A demo's made-up chat is about something else.
 const onStream = () => demo ? '' : [$('stream').value.trim(), raids.news(seconds())].filter(Boolean).join('. ')
+
+// What a mod last announced, for 3 minutes.
+const notice = () => !demo && announced && seconds() - announced.time < 180 ? announced.text : ''
+const hearNotice = text => { announced = { text, time: seconds() } }
 
 const listener = createListener({
   length: () => +$('length').value,
@@ -39,12 +43,12 @@ const listener = createListener({
   onStart: seconds => { thinking?.abort(); panel?.started(); creature.listen(seconds); refresh() },
   onCountdown: creature.countdown,
   onMessage: ({ user, text }) => creature.hear(user, text),
-  onEnd: messages => speakFor(messages, null, onStream()),
+  onEnd: messages => speakFor(messages, null, onStream(), notice()),
 })
 
 // options is for live mode: what it could speak about, best first. If none works out, it makes small talk rather than shrug.
-// stream is what's on stream, left out when testing an old one.
-async function speakFor(messages, options = null, stream = '') {
+// stream is what's on stream and news what was announced, both left out when testing an old one.
+async function speakFor(messages, options = null, stream = '', news = '') {
   const mine = thinking = new AbortController(), script = hive ? null : demo, start = performance.now(), asked = seconds()
   creature.think()
   refresh()
@@ -66,9 +70,9 @@ async function speakFor(messages, options = null, stream = '') {
       line = script.line
     } else if (!hive) throw new Error("Chrome's AI isn't set up")
     else if (options) {
-      found = await within(signal, chime(hive, options, lately, signal, said, stream))
+      found = await within(signal, chime(hive, options, lately, signal, said, stream, news))
       line = found?.line ?? null
-    } else line = await within(signal, answer(hive, messages, signal, '', stream))
+    } else line = await within(signal, answer(hive, messages, signal, '', stream, news))
   } catch (e) {
     problem = e.message
     if (hive && !mine.signal.aborted) { hive.destroy(); hive = null; checkAI() } // the AI may have crashed, so start it again
@@ -76,7 +80,7 @@ async function speakFor(messages, options = null, stream = '') {
   if (thinking === mine) thinking = null
   if (mine.signal.aborted) return // a newer listen took over
   const shown = line ?? (options ? nextSmallTalk() : SHRUG), used = found?.option ?? options?.[0]
-  if (!script) panel?.heard({ messages: used?.messages ?? messages, given: given(used ?? { messages }, said, stream), line: shown, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
+  if (!script) panel?.heard({ messages: used?.messages ?? messages, given: given(used ?? { messages }, said, stream, news), line: shown, problem: problem || (line ? '' : 'nothing safe or clear to say'), seconds: (performance.now() - start) / 1000 })
   say(shown)
   if (options) {
     if (used !== options[0]) brain?.spoke(asked, options[0]) // it didn't work out, so don't try it again next second
@@ -147,7 +151,7 @@ async function followChat() {
   if (!now.options.length) return creature.follow((agreeing ? now.backers : now.talkers).slice(0, CROWD))
   if (now.options[0].kind === 'chatting') { brain.spoke(checkedAt, now.options[0]); return say(nextSmallTalk()) }
   unaskedThought = true
-  await speakFor([], now.options, onStream())
+  await speakFor([], now.options, onStream(), notice())
   unaskedThought = false
 }
 setInterval(followChat, 1000)
@@ -255,13 +259,14 @@ const panel = debugging ? (await import('./debug.js')).debug(creature, () => { s
   thinking?.abort()
   endDemo()
   speakFor(messages)
-}, receiveRaid) : null
+}, receiveRaid, hearNotice) : null
 
 function join(input) {
   const name = channelName(input)
   if (!name) { $('status').textContent = "That doesn't look like a Twitch channel name."; return }
   channel = name
   raids = createRaids()
+  announced = null
   disconnect?.()
   setLive(false)
   deafen() // a shared tab was probably showing the last channel
@@ -288,6 +293,7 @@ function join(input) {
     },
     onMessage: message => { if (!demo) receive(message) },
     onRaid: receiveRaid,
+    onAnnouncement: hearNotice,
   })
 }
 

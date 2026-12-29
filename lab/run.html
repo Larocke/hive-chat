@@ -5,7 +5,7 @@
 <p id="status" role="status">Starting Chrome's AI…</p>
 <script type="module">
 // Opened by run.js, which collects the results.
-import { aiStatus, answer, chime, given, tally, wakeHive, within } from '../hive.js'
+import { aiStatus, answer, chime, given, wakeHive, within } from '../hive.js'
 import { createLive } from '../live.js'
 import { SCENARIOS, SIZES, score, simulate } from './chats.js'
 import { HIDDEN } from './hidden.js'
@@ -28,10 +28,10 @@ try {
     let found = null, verdict
     try {
       const signal = AbortSignal.timeout(10000)
-      found = await within(signal, chime(hive, options, [], signal, talk.said, talk.stream))
+      found = await within(signal, chime(hive, options, [], signal, talk.said, talk.stream, talk.notice))
       verdict = !found ? 'shrug' : found.option.kind !== talk.kind ? 'fell back' : talk.never?.test(found.line) || !talk.says.test(found.line) ? 'wrong' : 'good'
     } catch (e) { verdict = `error: ${e.message}` }
-    await send({ name: talk.name, size: talk.kind, seed, verdict, line: found?.line ?? null, seconds: (performance.now() - start) / 1000, chat: talk.chat.map(([, text]) => text), given: given(found?.option ?? options[0], talk.said, talk.stream) })
+    await send({ name: talk.name, size: talk.kind, seed, verdict, line: found?.line ?? null, seconds: (performance.now() - start) / 1000, chat: talk.chat.map(([, text]) => text), given: given(found?.option ?? options[0], talk.said, talk.stream, talk.notice) })
   }
   const chats = location.search === '?live' ? [] : (location.search === '?hidden' ? HIDDEN : SCENARIOS).flatMap(s => Object.keys(SIZES).flatMap(size => SEEDS.map(seed => ({ s, size, seed }))))
   // One at a time: they share one graphics card, so running together would slow every reply and cause false timeouts.
@@ -40,10 +40,10 @@ try {
     const messages = simulate(s, size, seed), start = performance.now()
     let line = null, verdict
     try {
-      line = await answer(hive, messages, AbortSignal.timeout(10000)) // the app's own limit
+      line = await answer(hive, messages, AbortSignal.timeout(10000), '', '', s.notice) // the app's own limit
       verdict = score(s, messages, line)
     } catch (e) { verdict = `error: ${e.message}` }
-    await send({ name: s.name, ask: s.ask, size, seed, verdict, line, seconds: (performance.now() - start) / 1000, chat: messages.map(m => m.text), given: tally(messages) })
+    await send({ name: s.name, ask: s.ask, size, seed, verdict, line, seconds: (performance.now() - start) / 1000, chat: messages.map(m => m.text), given: given({ messages }, '', '', s.notice) })
   }
   await send({ done: true })
   say('Finished. You can close this tab.')

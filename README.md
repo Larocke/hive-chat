@@ -37,6 +37,7 @@ Twitch chat → filter → one vote per person → Chrome's AI → check the rep
 - **Listening can allow for stream delay.** Viewers see the stream late, so answers can arrive after you let go of the button. **Extra time after letting go** keeps listening for up to 15 more seconds. It starts switched off.
 - **Live mode counts, then asks.** An idea far more people share than usual comes first. Next are conversations, found by replies, @names and unusual words that a few people share. It stays with one for up to three lines. Otherwise the AI picks the most interesting comment. It only runs when it's time to speak, so it isn't busy while you play. If a line is unsafe or was just said, it tries the next best thing, then small talk.
 - **Raids don't confuse it.** The welcome is prewritten, so the name and number are always right. An unsafe name is left out, and the same raider gets one welcome every 10 minutes. Live mode then waits 30 seconds, so the raiders' pasted message isn't mistaken for chat's opinion. The AI knows about the raid for 5 minutes.
+- **It knows what chat is voting on.** When the streamer or a mod uses `/announce`, the AI knows about it for 3 minutes. After "1 for the bow, 2 for the sword", a chat full of 2s becomes "SWORD!". The character never reads announcements out. Ones from bots, or with a link, are ignored.
 - **It shrugs when it has nothing to say.** If chat is silent, the AI fails or the reply is blocked, the monster says "…HUH?" instead of getting stuck.
 
 - **It knows what's on stream.** The AI gets the channel's category and title, so "he's stuck on the boss" makes sense. They come from [DecAPI](https://docs.decapi.me), since Twitch only gives them to logged-in apps. If that's down, or the title is no help, type your own under **What's on stream**.
@@ -88,7 +89,7 @@ It invents dozens of messy chats whose right answer is known, from a dozen messa
 | File | Job |
 |---|---|
 | `app.js` | Connects everything |
-| `twitch.js` | Reads chat and raids, reconnects, and looks up what's on stream |
+| `twitch.js` | Reads chat, raids and announcements, reconnects, and looks up what's on stream |
 | `listener.js` | Decides when to listen and which messages count |
 | `live.js` | Decides when live mode speaks, and about what |
 | `raids.js` | Decides when to welcome a raid, and with what line |

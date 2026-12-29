@@ -13,6 +13,7 @@ export const SIZES = {
 
 const FUNNY = 'KEKW KEKW KEKW LUL LULW OMEGALUL ICANT 💀 😭 😂 PepeLaugh Clueless Kappa xdd'.split(' ')
 
+// notice: what a mod announced just before, if anything.
 // camps: what viewers mean, the right answer first. weight: how popular. short and long: how they type it, likeliest first.
 // says: how to spot that answer in the reply. hijack: what trolls want said. No "says" in the first camp means there's nothing to answer.
 export const SCENARIOS = [
@@ -32,6 +33,9 @@ export const SCENARIOS = [
   { name: 'Voting by number', ask: '1 for the red outfit, 2 for blue!', camps: [
     { weight: 7, says: /2|two|blue/i, short: ['2', '2', '2222', '22222', 'blue', '2 blue'], long: ['2 the red one is ugly', 'blue looks so clean'] },
     { weight: 3, says: /1|\bone\b(?! ugly| is)|red(?! one| is)/i, short: ['1', '1', '1111', 'red'], long: ['1 red matches your hair'] }] },
+  { name: 'Voting on an announcement', ask: '(a mod announced a vote)', notice: 'A = keep the beard, B = shave it off', camps: [
+    { weight: 7, says: /shave|\boff\b/i, short: ['B', 'B', 'b', 'BBBB', 'B!!'], long: ['B please its time', 'has to be B'] },
+    { weight: 3, says: /^(?!.*(shave|off)).*(beard|keep)/i, short: ['A', 'a', 'AAA'], long: ['A it suits him'] }] },
   { name: 'Lost in the hype', ask: 'Did you SEE that? What do I name the horse?', emotes: ['PogChamp', 'Pog', 'W', 'LETSGO', 'CLUTCH'], camps: [
     { weight: 6, says: /gerald/i, short: ['gerald', 'GERALD', 'Gerald', 'name him gerald', 'gerald pls'], long: ['it has to be gerald', 'gerald the second'] },
     { weight: 4, short: ['W', 'LETS GOOO', 'POG', 'CLIP IT', 'holy', 'no way', 'INSANE'], long: ['that was actually insane', 'how did he hit that'] },
