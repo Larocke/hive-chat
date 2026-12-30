@@ -97,12 +97,22 @@ export async function aiStatus() {
 }
 
 // Must be called from a click the first time: Chrome may need to download the model.
-export function wakeHive(onProgress = () => {}) {
-  return LanguageModel.create({
+// Once downloaded it starts within seconds (14 were seen after opening Chrome), but it has also been seen to hang, so then it gets a second try.
+export async function wakeHive(onProgress = () => {}, patience = 60000) {
+  const start = () => LanguageModel.create({
     ...OPTIONS,
     initialPrompts: [{ role: 'system', content: RULES }],
     monitor: m => m.addEventListener('downloadprogress', e => onProgress(e.loaded)),
   })
+  if (await aiStatus() !== 'available') return start() // a download takes as long as it takes
+  for (let tries = 0; tries < 2; tries++) {
+    const limit = AbortSignal.timeout(patience), asked = start()
+    try { return await within(limit, asked) } catch (e) {
+      if (!limit.aborted) throw e
+      asked.then(late => late.destroy(), () => {})
+    }
+  }
+  throw new Error('it got stuck. Reload the page to try again.')
 }
 
 const alike = (a, b) => a.startsWith(b) || b.startsWith(a) // "sub" and "subscribe"

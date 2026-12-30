@@ -1,4 +1,4 @@
-// Hears the streamer, through a microphone or a shared browser tab, and has Chrome's AI write down the last few seconds.
+// Hears the streamer, through a microphone, a shared browser tab or Twitch's own player, and has Chrome's AI write down the last few seconds.
 // Only sound since the last reset is kept, SECONDS at most, and it never leaves the computer.
 import { within } from './hive.js'
 
@@ -53,10 +53,10 @@ export function createEars(onEnd) {
     get on() { return !!context },
     stop,
     reset() { parts = [] },
-    // Must be called from a click. from: 'tab' or 'mic'. Resolves to whether it's now hearing something.
+    // Must be called from a click. from: 'tab', 'mic' or a function that gives a stream with sound. Resolves to whether it's now hearing something.
     async start(from) {
       stop()
-      const mine = tries, asked = await SOURCES[from]()
+      const mine = tries, asked = await (SOURCES[from] ?? from)()
       if (mine !== tries) { asked.getTracks().forEach(t => t.stop()); return false } // stopped, or another one picked, meanwhile
       stream = asked
       const [track] = stream.getAudioTracks()

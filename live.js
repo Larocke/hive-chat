@@ -11,6 +11,9 @@ const BUBBLE = 7 // a real answer waits only while the last line's bubble is up
 const LINES = 3, REST = 90 // lines in a row about one conversation, and how long it then waits behind everything else
 const SHOWN = 12, CHOICES = 8 // messages of a conversation, and comments, the AI is shown
 
+// For when there's nothing to speak about.
+export const SMALL_TALK = ['JUST CHATTING IN HERE!', 'NOTHING TO SEE. JUST VIBES.', 'WE ARE NOT EVEN WATCHING.']
+
 // level: 0 is Quiet, 1 is Chatty. bar is how strong agreement must be, gap the time between lines, quiet the wait before small talk when nobody types.
 export function settings(level) {
   const between = (quiet, chatty) => quiet + (chatty - quiet) * level

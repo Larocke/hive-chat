@@ -5,7 +5,7 @@ import { canHear, createEars } from './ears.js'
 import { isSafe } from './filter.js'
 import { aiStatus, answer, chime, given, wakeHive, within } from './hive.js'
 import { createListener } from './listener.js'
-import { createLive, settings } from './live.js'
+import { createLive, settings, SMALL_TALK } from './live.js'
 import { connectOBS, EVENT } from './obs.js'
 import { createRaids, welcome } from './raids.js'
 import { startTabs } from './tabs.js'
@@ -92,7 +92,6 @@ async function speakFor(messages, options = null, stream = '', news = '') {
 
 // Live mode. brain is null when it's off. Nothing here waits for the animation or trusts timers alone,
 // since Chrome pauses one and slows the other when this page is hidden behind a game.
-const SMALL_TALK = ['JUST CHATTING IN HERE!', 'NOTHING TO SEE. JUST VIBES.', 'WE ARE NOT EVEN WATCHING.']
 let brain = null, unaskedThought = false, quietUntil = 0, checkedAt = 0, smallTalk = 0, lately = []
 const nextSmallTalk = () => SMALL_TALK[smallTalk++ % SMALL_TALK.length]
 const seconds = () => performance.now() / 1000, chatty = () => +$('chatty').value

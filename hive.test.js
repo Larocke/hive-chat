@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { answer, chime, given, suspects, tally, within, withoutOwnWords } from './hive.js'
+import { answer, chime, given, suspects, tally, within, withoutOwnWords, wakeHive } from './hive.js'
 import { SAMPLES } from './samples.js'
 
 const from = (...pairs) => pairs.map(([user, text]) => ({ user, text }))
@@ -247,4 +247,40 @@ test('quotes are never shown or counted when chat votes', async () => {
   assert.equal(tally(chat.map(m => ({ ...m, quote: { text: 'should i jump', streamer: true } }))), tally(chat))
   await answer(hive, chat.map(m => ({ ...m, quote: { text: 'should i jump', streamer: true } })))
   assert.doesNotMatch(hive.prompts[0], /jump/)
+})
+
+// Stands in for starting Chrome's AI. Each start gives the next result: a session, an error, or a promise that never ends.
+function fakeStart(t, status, ...starts) {
+  let tries = 0
+  globalThis.LanguageModel = { availability: async () => status, create: async () => { const next = starts[tries++]; if (next instanceof Error) throw next; return next } }
+  t.after(() => { delete globalThis.LanguageModel })
+  return () => tries
+}
+const session = { destroy() {} }, never = () => new Promise(() => {})
+test('an AI that hangs while starting gets one more try', async t => {
+  const tries = fakeStart(t, 'available', never(), session)
+  assert.equal(await wakeHive(undefined, 20), session)
+  assert.equal(tries(), 2)
+})
+test('if the hanging start works out after all, it is closed', async t => {
+  let arrive, closed = false
+  fakeStart(t, 'available', new Promise(done => { arrive = done }), session)
+  await wakeHive(undefined, 20)
+  arrive({ destroy() { closed = true } })
+  await new Promise(done => setTimeout(done, 5))
+  assert.ok(closed)
+})
+test('an AI that keeps hanging is given up on, in words a person can act on', async t => {
+  fakeStart(t, 'available', never(), never())
+  await assert.rejects(wakeHive(undefined, 20), /Reload the page/)
+})
+test('an AI that fails to start says why, without another try', async t => {
+  const tries = fakeStart(t, 'available', new Error('no room'), session)
+  await assert.rejects(wakeHive(undefined, 20), /no room/)
+  assert.equal(tries(), 1)
+})
+test('a download is never cut short', async t => {
+  const tries = fakeStart(t, 'downloadable', new Promise(done => setTimeout(done, 60, session)))
+  assert.equal(await wakeHive(undefined, 10), session)
+  assert.equal(tries(), 1)
 })

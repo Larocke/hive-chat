@@ -66,3 +66,14 @@ test('a tab shared without sound is refused, and sharing that ends is noticed', 
   assert.equal(ended, 1)
 })
 test('loudness of silence is zero', () => assert.equal(loudness(new Float32Array(100)), 0))
+
+test("hears Twitch's player, and says when its sound ends so it can be picked up again", async t => {
+  const { track, play } = fakeBrowser(t, () => 'boss time')
+  let ended = 0
+  const ears = createEars(() => { ended++ })
+  assert.equal(await ears.start(() => ({ getTracks: () => [track], getAudioTracks: () => [track] })), true)
+  play(5)
+  assert.equal(await ears.words(signal), 'boss time')
+  track.onended()
+  assert.deepEqual([ears.on, ended], [false, 1])
+})
