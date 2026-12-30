@@ -30,7 +30,7 @@ The Chrome extension puts the character on Twitch's own page, with one button: *
 
 It isn't in the Chrome Web Store yet. To try it, download this repository, open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and pick the repository's folder. Then open any live channel. The first Listen on a computer also downloads Chrome's AI.
 
-Only you see the character. It listens in one Twitch tab at a time, naps while the video is paused, and stays away from old streams and offline channels.
+Only you see the character, unless you [show it in OBS](#use-it-on-stream). It listens in one Twitch tab at a time, naps while the video is paused, and stays away from old streams and offline channels.
 
 ## How it works
 
@@ -65,11 +65,19 @@ Known gaps: four or more trolls working together (fewer in a very small chat), s
 
 ## Use it on stream
 
-Open the **OBS** tab on the page and follow the steps. The monster runs in an OBS browser source with a transparent background, and the page sends it moves through OBS's WebSocket server.
+The character runs in an OBS browser source with a transparent background, and gets its moves through OBS's WebSocket server.
+
+1. In OBS, add a **Browser** source, 1920 by 1080, with the address `https://larocke.github.io/hive-chat/stage.html`.
+2. Open **Tools, WebSocket Server Settings** and tick **Enable WebSocket server**. The password is under **Show Connect Info**.
+3. Enter that password in the extension or on the page:
+   - **Extension:** open your own channel on Twitch, click the small button beside Listen, and tick **Show in OBS**. The password is remembered, so next time you only click Listen. You can mute the player. Mods can type `!hive off` to stop it.
+   - **Page:** use the **OBS** tab. The password is needed each time.
+
+Use one at a time, as both would move the character.
 
 ## Privacy
 
-Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. Live mode keeps the last five minutes in memory while it's on. The one exception is the `#debug` page, which keeps each listen until you close it and can save them to a file on your computer, with viewers' names replaced by numbers and blocked messages left out. Names typed inside messages stay. Old chat files you open there are read on your computer and never uploaded. The AI runs on your computer, so chat isn't sent to an AI company. If you let it hear the streamer, the last 25 seconds of sound are kept in memory while live mode is on, and never saved or sent anywhere. The OBS password isn't saved; the sliders and your character are, in your browser. The extension works the same way: it listens only between Listen and Stop, saves only its settings, and connects to Twitch for chat and to Google for the font. The page connects to Twitch for chat, to DecAPI for the title and category of the channel you name, to Google for a font, and to OBS if you ask it to.
+Messages are read only while the page is connected, kept in memory only while it listens and thinks, and never saved. Live mode keeps the last five minutes in memory while it's on. The one exception is the `#debug` page, which keeps each listen until you close it and can save them to a file on your computer, with viewers' names replaced by numbers and blocked messages left out. Names typed inside messages stay. Old chat files you open there are read on your computer and never uploaded. The AI runs on your computer, so chat isn't sent to an AI company. If you let it hear the streamer, the last 25 seconds of sound are kept in memory while live mode is on, and never saved or sent anywhere. The page doesn't save the OBS password; the sliders and your character are, in your browser. The extension works the same way: it listens only between Listen and Stop, and connects to Twitch for chat, to Google for the font, and to OBS if you ask it to. It saves its settings and the OBS password in Chrome on your computer, where Twitch's page can't read them. The password isn't encrypted. The page connects to Twitch for chat, to DecAPI for the title and category of the channel you name, to Google for a font, and to OBS if you ask it to.
 
 ## Run it locally
 
@@ -112,7 +120,7 @@ It invents dozens of messy chats whose right answer is known, from a dozen messa
 | `tabs.js` | The tabs beside the character |
 | `debug.js`, `reviews.js` | The debug page: hand controls and the review list |
 | `vod.js` | Finds moments in an old stream's chat to test on |
-| `manifest.json`, `extension/` | The Chrome extension: `page.js` puts it on Twitch's player, `mind.js` runs live mode there |
+| `manifest.json`, `extension/` | The Chrome extension: `page.js` puts it on Twitch's player, `mind.js` runs live mode there, `background.js` talks to OBS and `obs.html` asks for its password |
 | `lab/` | The invented chats and their test run, and the AI test page |
 
 [MIT license](LICENSE). Hive Chat is not affiliated with Twitch.

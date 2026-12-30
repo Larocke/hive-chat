@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Hive Chat",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A little character on Twitch that listens to the stream and says what chat is thinking.",
   "minimum_chrome_version": "148",
   "permissions": ["storage"],
+  "background": { "service_worker": "extension/background.js", "type": "module" },
   "content_scripts": [{ "matches": ["https://www.twitch.tv/*"], "js": ["extension/start.js"] }],
   "web_accessible_resources": [{
     "matches": ["https://www.twitch.tv/*"],
-    "resources": ["extension/page.js", "extension/mind.js", "characters.js", "creature.js", "ears.js", "emotes.js", "filter.js", "hive.js", "live.js", "raids.js", "twitch.js"]
+    "resources": ["extension/page.js", "extension/mind.js", "extension/obs.html", "characters.js", "creature.js", "ears.js", "emotes.js", "filter.js", "hive.js", "live.js", "raids.js", "twitch.js"]
   }]
 }

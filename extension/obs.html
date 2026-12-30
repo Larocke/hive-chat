@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>OBS password</title>
+<style>
+  body { margin: 0; color: #17121f; background: #fff; font: 15px/1.4 system-ui }
+  form { display: flex; gap: .5rem; padding: 3px }
+  input, button { font: inherit; color: inherit; min-height: 2.5rem; border-radius: 9px }
+  input { flex: 1; min-width: 0; padding: 0 .6rem; border: 2px solid #8b849a }
+  button { padding: 0 .8rem; border: 2px solid #17121f; background: #fff; font-weight: 600; cursor: pointer }
+  button:hover { background: #ffe9e3 }
+  :focus-visible { outline: 3px solid #3566d6; outline-offset: 0 }
+  p { margin: .4rem 3px 0 } a { color: #2450b5 }
+</style>
+<form><input type="password" autocomplete="off" aria-label="OBS password" placeholder="OBS password"><button>Connect</button></form>
+<p id="status" role="status"></p>
+<p><a href="https://github.com/Larocke/hive-chat#use-it-on-stream" target="_blank">How to set up OBS</a></p>
+<script type="module" src="obs.js"></script>
+</html>
